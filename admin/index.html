@@ -2670,7 +2670,7 @@ const mIsCost = e => mLive(e) && ['out', 'bill'].includes(e.kind) && !e.lines.so
 
 function mPartner(p) {
   const cap = pAcct(p.id, 'capital'), loan = pAcct(p.id, 'loan'), draw = pAcct(p.id, 'drawings');
-  const ls = M().lines;
+  const ls = M().entries.filter(mLive).flatMap(e => e.lines);      // not an undone entry or its correction: they'd count as lent and repaid
   const capital = -ls.filter(l => l.account === cap).reduce((n, l) => n + l.amount, 0);
   const lent = -ls.filter(l => l.account === loan && l.amount < 0).reduce((n, l) => n + l.amount, 0);
   const repaid = ls.filter(l => l.account === loan && l.amount > 0).reduce((n, l) => n + l.amount, 0);

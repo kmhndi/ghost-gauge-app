@@ -1,0 +1,569 @@
+<meta charset="utf-8">
+<title>Invoice · Ghost Electronics</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@500;600;700&display=swap">
+<style>
+/* Layout: a black workshop bench (the brand's ground) with every printed piece laid on it at true proportions,
+   one row per piece: what it is and how to print it on the left, the paper on the right. */
+:root {
+  --ground: #0a0b0d; --panel: #111316; --edge: #1e2126; --fg: #eceff4; --dim: #8d969e; --gold: #ffc20e;
+  /* the paper: the same in both themes, because paper is white */
+  --p-white: #ffffff; --p-ink: #111417; --p-dim: #5b6472; --p-line: #c2c9d2; --p-hair: #e2e6eb; --p-tint: #f4f6f8;
+  --p-needle: #ff4b23; --p-black: #0a0b0d; --p-mark: #eceff4;
+  --f-mark: "Chakra Petch", "Orbitron", system-ui, sans-serif;
+  --f-num: "Orbitron", "DIN Alternate", ui-monospace, monospace;
+  --f-text: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  --f-ar: "IBM Plex Sans Arabic", "SF Arabic", "Geeza Pro", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --ground: #e6e9ed; --panel: #f5f6f8; --edge: #cdd4dc; --fg: #111417; --dim: #5b6472; --gold: #8a5c00; color-scheme: light } }
+:root[data-theme="light"] { --ground: #e6e9ed; --panel: #f5f6f8; --edge: #cdd4dc; --fg: #111417; --dim: #5b6472; --gold: #8a5c00; color-scheme: light }
+
+body { background: var(--ground); color: var(--fg); font-family: var(--f-text); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px }
+.wrap { max-width: 1200px; margin: 0 auto }
+
+/* ---------- the page around the paper ---------- */
+.top { display: grid; gap: 22px; padding-block: 48px 28px; border-bottom: 1px solid var(--edge) }
+.top-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap }
+.top-row svg { height: 64px; width: auto; flex: none }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .28em; text-transform: uppercase; color: var(--dim) }
+h1 { font-family: var(--f-mark); font-weight: 700; font-size: clamp(30px, 5vw, 48px); line-height: 1.05; margin: 4px 0 0; letter-spacing: .02em; text-wrap: balance }
+.lede { max-width: 66ch; color: var(--dim); margin: 0 }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center }
+.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 999px; padding: 3px; background: var(--panel) }
+.seg button { font: 600 12px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); background: none; border: 0;
+  border-radius: 999px; padding: 7px 14px; cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--gold); color: #0a0b0d }
+.seg button:focus-visible, nav a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px }
+nav { display: flex; flex-wrap: wrap; gap: 6px }
+nav a { font: 500 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--fg); text-decoration: none;
+  border: 1px solid var(--edge); border-radius: 999px; padding: 6px 12px }
+nav a:hover { border-color: var(--dim) }
+
+section.item { display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 32px; padding-block: 44px; border-bottom: 1px solid var(--edge) }
+@media (max-width: 860px) { section.item { grid-template-columns: minmax(0, 1fr); gap: 20px } }
+.about { display: grid; gap: 12px; align-content: start; min-width: 0 }
+.about h2 { font-family: var(--f-mark); font-weight: 700; font-size: 26px; letter-spacing: .03em; margin: 0; line-height: 1.1 }
+.about p { margin: 0; color: var(--dim); font-size: 14.5px }
+.spec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 4px 0 0; font-size: 13px }
+.spec dt { font-family: var(--f-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); padding-top: 2px }
+.spec dd { margin: 0; font-variant-numeric: tabular-nums }
+.papers { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; min-width: 0 }
+.papers figure { margin: 0; display: grid; gap: 10px; min-width: 0; flex: 1 1 260px }
+.papers figcaption { font-family: var(--f-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim) }
+
+.frame { position: relative; width: 100%; overflow: hidden }
+.frame > .sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 34px rgba(0,0,0,.35) }
+:root:not([data-theme="dark"]) .frame > .sheet { outline: 1px solid var(--edge) }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .frame > .sheet { outline: 0 } }
+:root[data-theme="dark"] .frame > .sheet { outline: 0 }
+
+/* ---------- the brand board ---------- */
+.board { display: grid; gap: 28px; min-width: 0 }
+.lockups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px }
+.lk { border-radius: 14px; padding: 30px 22px; display: grid; gap: 14px; justify-items: start; border: 1px solid var(--edge) }
+.lk svg { width: 100%; max-width: 230px; height: auto }
+.lk span { font-family: var(--f-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase }
+.lk.on-paper { background: var(--p-white); color: var(--p-ink) } .lk.on-paper span { color: var(--p-dim) }
+.lk.on-black { background: var(--p-black); color: var(--p-mark) } .lk.on-black span { color: #8d969e }
+.lk.one-ink { background: var(--p-white); color: var(--p-ink) } .lk.one-ink span { color: var(--p-dim) }
+.swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px }
+.sw { border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; background: var(--panel) }
+.sw i { display: block; height: 64px; border-bottom: 1px solid var(--edge) }
+.sw div { padding: 10px 12px; display: grid; gap: 2px; font-size: 12.5px }
+.sw b { font-weight: 600 } .sw code { font-family: var(--f-mono); font-size: 12px; color: var(--dim) }
+.sw small { color: var(--dim); font-size: 12px; line-height: 1.4 }
+.type { display: grid; gap: 0; border: 1px solid var(--edge); border-radius: 14px; overflow: hidden; background: var(--panel) }
+.type > div { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 18px; padding: 16px 18px; border-top: 1px solid var(--edge); align-items: baseline }
+.type > div:first-child { border-top: 0 }
+@media (max-width: 600px) { .type > div { grid-template-columns: minmax(0, 1fr); gap: 4px } }
+.type dt, .type .who { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); line-height: 1.5 }
+.type .who b { display: block; color: var(--fg); letter-spacing: .06em }
+.type .sample-text { overflow-wrap: anywhere; min-width: 0 }
+.rules { margin: 0; padding-left: 18px; color: var(--dim); display: grid; gap: 6px; font-size: 14px; max-width: 72ch }
+.rules b { color: var(--fg); font-weight: 600 }
+.tablewrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel) }
+table.print { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 13.5px }
+table.print th, table.print td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--edge); vertical-align: top }
+table.print th { font: 500 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); border-top: 0 }
+table.print td:first-child { font-weight: 600; white-space: nowrap }
+table.print code { font-family: var(--f-mono); font-size: 12px; color: var(--dim) }
+
+/* ---------- paper: shared ---------- */
+.sheet { position: relative; background: var(--p-white); color: var(--p-ink); overflow: hidden; font-family: var(--f-text);
+  font-size: 9.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+.sheet [dir="rtl"], .sheet .ar { font-family: var(--f-ar) }
+.sheet .num { font-family: var(--f-num); font-variant-numeric: tabular-nums; letter-spacing: .04em }
+.sheet .mono { font-family: var(--f-mono); letter-spacing: .22em; text-transform: uppercase }
+.ph { color: var(--p-dim); border-bottom: .2mm dotted var(--p-line) }
+.blank .sample { visibility: hidden }
+.a4 { width: 210mm; height: 297mm }
+
+.lh-head { position: absolute; top: 15mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; align-items: flex-end }
+.lh-head .lockup { height: 15.5mm; width: auto; display: block }
+.lh-head .ar-block { text-align: right; padding-bottom: .6mm }
+.lh-head .ar-name { font-weight: 600; font-size: 13pt; line-height: 1.2 }
+.lh-sub { position: absolute; top: 34.5mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 6.4pt; color: var(--p-dim) }
+.lh-sub .ar { font-size: 7.4pt; letter-spacing: 0; text-transform: none }
+.lh-rule { position: absolute; top: 40mm; left: 18mm; right: 18mm; height: .25mm; background: var(--p-line) }
+.lh-rule::before { content: ""; position: absolute; left: 0; top: -.3mm; width: 14mm; height: .85mm; background: var(--p-needle); border-radius: .5mm }
+.fold { position: absolute; left: 0; width: 5mm; height: .2mm; background: var(--p-line) }
+
+.lh-foot { position: absolute; left: 18mm; right: 18mm; bottom: 11mm; display: grid; gap: 3mm }
+.lh-foot .scale { width: 100%; height: 3mm; display: block }
+.lh-foot .cols { display: grid; grid-template-columns: 1.15fr 1fr 1.15fr; gap: 6mm; font-size: 6.6pt; line-height: 1.55; color: var(--p-dim) }
+.lh-foot .cols b { color: var(--p-ink); font-family: var(--f-mark); font-weight: 700; letter-spacing: .14em; font-size: 6.8pt }
+.lh-foot .cols .ar b { font-family: var(--f-ar); letter-spacing: 0; font-size: 7.4pt }
+.lh-foot .cols .ar { text-align: right; font-size: 7.3pt; line-height: 1.5 }
+
+.c-head { position: absolute; top: 13mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 3.2mm; border-bottom: .25mm solid var(--p-line) }
+.c-head svg { height: 6.2mm; width: auto; display: block }
+.c-head .mono { font-size: 6.4pt; color: var(--p-dim); letter-spacing: .18em }
+
+.body { position: absolute; left: 18mm; right: 18mm }
+
+/* letter */
+.letter { top: 52mm; font-size: 9.6pt; line-height: 1.6 }
+.letter .meta { display: flex; gap: 10mm; font-size: 6.6pt; color: var(--p-dim); margin-bottom: 9mm }
+.letter .meta .num { color: var(--p-ink); font-size: 7.4pt; letter-spacing: .06em; margin-left: 2mm }
+.letter .to { margin-bottom: 8mm; line-height: 1.5 }
+.letter .re { font-weight: 600; margin-bottom: 5mm }
+.letter p { margin: 0 0 3.6mm; max-width: 158mm }
+.letter .sig { margin-top: 16mm; line-height: 1.45 }
+.letter .sig b { font-weight: 600 }
+.letter .sig small { color: var(--p-dim); font-size: 8.4pt }
+
+/* contract */
+.ct { top: 50mm }
+.ct-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding-bottom: 4mm; border-bottom: .25mm solid var(--p-line) }
+.ct-title .mono { font-size: 6.4pt; color: var(--p-dim) }
+.ct-title h3 { font-family: var(--f-mark); font-weight: 700; font-size: 19pt; letter-spacing: .06em; margin: 1.5mm 0 0; line-height: 1 }
+.ct-title .ar h3 { font-family: var(--f-ar); font-weight: 600; letter-spacing: 0; font-size: 15pt; text-align: right }
+.ct-title .ar .mono { text-align: right; letter-spacing: 0; text-transform: none; font-size: 7.4pt }
+.ct-meta { display: flex; gap: 10mm; padding: 3mm 0; font-size: 6.6pt; color: var(--p-dim); border-bottom: .25mm solid var(--p-hair) }
+.ct-meta .num { color: var(--p-ink); font-size: 7.4pt; margin-left: 2mm; letter-spacing: .06em }
+.parties { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; padding: 4.5mm 0; border-bottom: .25mm solid var(--p-hair); font-size: 8.4pt; line-height: 1.5 }
+.parties .lab { display: flex; justify-content: space-between; font-size: 6.4pt; color: var(--p-dim); margin-bottom: 1.4mm }
+.parties .lab .ar { font-size: 7.4pt; letter-spacing: 0; text-transform: none }
+.parties b { font-weight: 600 }
+.clauses { display: grid }
+.cl { display: grid; grid-template-columns: 9mm 1fr 1fr; gap: 0 6mm; padding: 3.6mm 0; border-bottom: .25mm solid var(--p-hair); font-size: 8.3pt; line-height: 1.5 }
+.cl .n { font-family: var(--f-num); font-size: 9pt; font-weight: 600; color: var(--p-ink) }
+.cl h4 { margin: 0 0 1mm; font-size: 8.3pt; font-weight: 600; letter-spacing: .02em }
+.cl .ar { text-align: right; font-size: 8.8pt; line-height: 1.65 }
+.cl .ar h4 { font-size: 8.8pt }
+.initials { position: absolute; left: 18mm; right: 18mm; bottom: 27mm; display: flex; justify-content: space-between; align-items: center;
+  font-size: 6.4pt; color: var(--p-dim); padding: 2.4mm 0; border-top: .25mm solid var(--p-line) }
+.initials .boxes { display: flex; gap: 6mm; align-items: center }
+.initials .box { display: inline-block; width: 13mm; height: 6mm; border: .25mm solid var(--p-line); border-radius: 1mm; margin-left: 2mm; vertical-align: middle }
+.initials .ar { letter-spacing: 0; text-transform: none; font-size: 7.2pt; margin-left: 2mm }
+.c-foot { position: absolute; left: 18mm; right: 18mm; bottom: 11mm; display: grid; gap: 2.6mm }
+.c-foot svg { width: 100%; height: 3mm; display: block }
+.c-foot div { display: flex; justify-content: space-between; font-size: 6.2pt; color: var(--p-dim) }
+.c-foot .ar { letter-spacing: 0; text-transform: none; font-size: 7pt }
+.signed { padding: 5mm 0 4mm; display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; font-size: 8.3pt; border-bottom: .25mm solid var(--p-hair) }
+.signed .ar { text-align: right; font-size: 8.8pt; line-height: 1.65 }
+.sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; padding-top: 6mm }
+.sigs .lab { display: flex; justify-content: space-between; font-size: 6.4pt; color: var(--p-dim); padding-bottom: 2mm; border-bottom: .25mm solid var(--p-line) }
+.sigs .lab .ar { letter-spacing: 0; text-transform: none; font-size: 7.4pt }
+.sigs .row { display: grid; grid-template-columns: 22mm 1fr; align-items: end; gap: 3mm; height: 11mm; border-bottom: .25mm solid var(--p-hair); font-size: 7.6pt }
+.sigs .row span:first-child { color: var(--p-dim); font-size: 6.2pt; font-family: var(--f-mono); letter-spacing: .16em; text-transform: uppercase; padding-bottom: 1.2mm }
+.sigs .row span:last-child { padding-bottom: 1mm }
+.sigs .row.tall { height: 20mm }
+.stamp-slot { margin-top: 6mm; width: 36mm; height: 36mm; border: .3mm dashed var(--p-line); border-radius: 50%; display: grid; place-items: center; text-align: center;
+  font-size: 6pt; color: var(--p-dim); line-height: 1.5 }
+.stamp-slot .ar { letter-spacing: 0; text-transform: none; font-size: 7pt }
+
+/* invoice */
+.iv { top: 50mm }
+.iv-title { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 4mm; border-bottom: .25mm solid var(--p-line) }
+.iv-title h3 { font-family: var(--f-mark); font-weight: 700; font-size: 22pt; letter-spacing: .1em; margin: 0; line-height: 1 }
+.iv-title .ar { font-family: var(--f-ar); font-weight: 600; font-size: 16pt; line-height: 1 }
+.iv-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 10mm; padding: 5mm 0; border-bottom: .25mm solid var(--p-hair) }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 1.3mm 5mm; font-size: 8.2pt; align-content: start }
+.kv dt { font-family: var(--f-mono); font-size: 6.2pt; letter-spacing: .18em; text-transform: uppercase; color: var(--p-dim); padding-top: .6mm }
+.kv dd { margin: 0 }
+.kv .num { font-size: 8pt }
+.billto .mono { font-size: 6.2pt; color: var(--p-dim); margin-bottom: 1.6mm; display: block }
+.billto { font-size: 8.4pt; line-height: 1.5 }
+.lines { color: var(--p-ink); width: 100%; border-collapse: collapse; margin-top: 5mm; font-size: 8.2pt }
+.lines th { font-family: var(--f-mono); font-weight: 500; font-size: 6pt; letter-spacing: .16em; text-transform: uppercase; color: var(--p-dim);
+  text-align: left; padding: 0 2mm 2mm; border-bottom: .25mm solid var(--p-ink) }
+.lines td { padding: 2.6mm 2mm; border-bottom: .25mm solid var(--p-hair); vertical-align: top; height: 4.6mm }
+.lines .r { text-align: right } .lines th.r { text-align: right }
+.lines td.num { font-size: 7.6pt }
+.lines td small { display: block; color: var(--p-dim); font-size: 7pt }
+.totals { margin-left: auto; width: 76mm; margin-top: 4mm; display: grid; font-size: 8.2pt }
+.totals div { display: flex; justify-content: space-between; padding: 1.6mm 2mm; border-bottom: .25mm solid var(--p-hair) }
+.totals div span:first-child { font-family: var(--f-mono); font-size: 6.2pt; letter-spacing: .18em; text-transform: uppercase; color: var(--p-dim); padding-top: .4mm }
+.totals .grand { border-bottom: 0; border-top: .5mm solid var(--p-ink); margin-top: 1mm; padding-top: 2.4mm }
+.totals .grand .num { font-size: 11pt; font-weight: 700 }
+.totals .grand span:first-child { color: var(--p-ink) }
+.totals .grand + div { border-top: .25mm solid var(--p-hair); margin-top: 1.6mm }
+.totals .due { border-bottom: 0 } .totals .due .num { font-weight: 700 } .totals .due span:first-child { color: var(--p-ink) }
+.words { margin-top: 4mm; padding: 2.6mm 3mm; background: var(--p-tint); border-radius: 1.2mm; display: flex; justify-content: space-between; gap: 6mm; font-size: 7.8pt }
+.words .ar { font-size: 8.4pt; text-align: right }
+.pay { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10mm; margin-top: 6mm }
+.pay .stampbox { border: .3mm dashed var(--p-line); border-radius: 1.5mm; height: 28mm; padding: 2.4mm 3mm; display: flex; justify-content: space-between;
+  font-family: var(--f-mono); font-size: 6pt; letter-spacing: .16em; text-transform: uppercase; color: var(--p-dim) }
+.pay .stampbox .ar { font-family: var(--f-ar); letter-spacing: 0; text-transform: none; font-size: 7pt }
+.pay .stampbox { position: relative }
+.pay .stampbox .by { position: absolute; left: 3mm; right: 3mm; bottom: 2.6mm; padding-top: 1.4mm; border-top: .25mm solid var(--p-hair);
+  font-family: var(--f-text, inherit); font-weight: 600; font-size: 8.2pt; letter-spacing: 0; text-transform: none; color: var(--p-ink) }
+
+/* business card */
+.card { width: 90mm; height: 50mm }
+.card-front .lk-line { position: absolute; left: 6mm; top: 6mm; height: 4.4mm; width: auto }
+.card-front .who { position: absolute; left: 6mm; top: 18.5mm }
+.card-front .who .name { font-family: var(--f-mark); font-weight: 700; font-size: 10.4pt; letter-spacing: .08em; line-height: 1.1 }
+.card-front .who .role { font-size: 7pt; color: var(--p-dim); margin-top: .8mm }
+.card-front .who-ar { position: absolute; right: 6mm; top: 18mm; text-align: right }
+.card-front .who-ar .name { font-weight: 600; font-size: 10pt; line-height: 1.2 }
+.card-front .who-ar .role { font-size: 7.2pt; color: var(--p-dim) }
+.card-front .contact { position: absolute; left: 6mm; right: 6mm; bottom: 5.5mm; display: grid; gap: .7mm; font-size: 6.6pt; padding-top: 2.4mm; border-top: .25mm solid var(--p-line) }
+.card-front .contact div { display: flex; justify-content: space-between; gap: 4mm }
+.card-front .contact .mono { font-size: 5.4pt; color: var(--p-dim); letter-spacing: .2em }
+.card-front .needle { position: absolute; left: 6mm; bottom: 15.6mm; width: 7mm; height: .6mm; background: var(--p-needle); border-radius: .3mm }
+.card-back { background: var(--p-black); color: var(--p-mark) }
+.card-back .center { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 3.2mm }
+.card-back .center svg.m { height: 15mm; width: auto }
+.card-back .center svg.w { height: 4.2mm; width: auto }
+.card-back .center .ar { font-size: 7.4pt; color: #a4adb5 }
+
+/* compliment slip, envelope */
+.slip { width: 210mm; height: 99mm }
+.slip .lockup { position: absolute; left: 14mm; top: 12mm; height: 13mm; width: auto }
+.slip .wc { position: absolute; right: 14mm; top: 12.5mm; text-align: right }
+.slip .wc .en { font-family: var(--f-mark); font-weight: 700; font-size: 15pt; letter-spacing: .08em; line-height: 1.1 }
+.slip .wc .ar { font-size: 12pt; font-weight: 500; color: var(--p-dim); margin-top: 1mm }
+.slip .rule { position: absolute; left: 14mm; right: 14mm; top: 33mm; height: .25mm; background: var(--p-line) }
+.slip .rule::before { content: ""; position: absolute; left: 0; top: -.3mm; width: 12mm; height: .85mm; background: var(--p-needle); border-radius: .5mm }
+.slip .note { position: absolute; left: 14mm; right: 80mm; top: 42mm; font-size: 9.4pt; line-height: 1.6 }
+.slip .note small { color: var(--p-dim); display: block; margin-top: 5mm; font-size: 8.6pt }
+.slip .lh-foot { left: 14mm; right: 14mm; bottom: 8mm }
+
+.env { width: 220mm; height: 110mm }
+.env .lockup { position: absolute; left: 14mm; top: 11mm; height: 11mm; width: auto }
+.env .ret { position: absolute; left: 14mm; top: 25.5mm; font-size: 6.6pt; color: var(--p-dim); line-height: 1.55 }
+.env .ret-ar { position: absolute; left: 14mm; top: 36mm; font-size: 7.2pt; color: var(--p-dim) }
+.env .window { position: absolute; left: 20mm; bottom: 15mm; width: 90mm; height: 45mm; border: .3mm dashed #9fb4c8; border-radius: 3mm;
+  font: 500 6pt var(--f-mono); letter-spacing: .16em; color: #7d93a8; padding: 2mm 3mm; text-transform: uppercase }
+.env .scale { position: absolute; right: 14mm; bottom: 10mm; width: 74mm; height: 3mm }
+.env .web { position: absolute; right: 14mm; bottom: 15mm; font-size: 6.4pt; color: var(--p-dim) }
+
+/* warranty card */
+.a6 { width: 105mm; height: 148mm }
+.wr .lk-line { position: absolute; left: 8mm; top: 8mm; height: 4.6mm; width: auto }
+.wr .ttl { position: absolute; left: 8mm; right: 8mm; top: 18mm; display: flex; justify-content: space-between; align-items: baseline;
+  padding-bottom: 2.6mm; border-bottom: .25mm solid var(--p-line) }
+.wr .ttl h3 { margin: 0; font-family: var(--f-mark); font-weight: 700; font-size: 15pt; letter-spacing: .12em; line-height: 1 }
+.wr .ttl .ar { font-weight: 600; font-size: 11pt }
+.wr .ttl::after { content: ""; position: absolute; left: 0; bottom: -.3mm; width: 10mm; height: .85mm; background: var(--p-needle); border-radius: .5mm }
+.wr .fields { position: absolute; left: 8mm; right: 8mm; top: 32mm; display: grid; gap: 3.2mm }
+.wr .f { display: grid; gap: 1.2mm }
+.wr .f .lab { display: flex; justify-content: space-between; font-size: 5.8pt; color: var(--p-dim) }
+.wr .f .lab .ar { letter-spacing: 0; text-transform: none; font-size: 6.8pt }
+.wr .line { height: 5.5mm; border-bottom: .25mm solid var(--p-line) }
+.wr .ticks { display: flex; gap: 5mm; font-size: 7.6pt; align-items: center }
+.wr .ticks i { display: inline-block; width: 3mm; height: 3mm; border: .25mm solid var(--p-ink); border-radius: .5mm; margin-right: 1.4mm; vertical-align: -.4mm }
+.wr .cells { display: flex; gap: .9mm; align-items: center; font-family: var(--f-num); font-size: 8pt }
+.wr .cells i { width: 5mm; height: 6mm; border: .25mm solid var(--p-line); border-radius: .6mm; display: inline-block }
+.wr .cells .fixed { margin-right: .6mm; letter-spacing: .06em }
+.wr .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm }
+.wr .gstamp { border: .3mm dashed var(--p-line); border-radius: 1.4mm; height: 22mm; display: flex; justify-content: space-between; padding: 1.8mm 2.4mm;
+  font-family: var(--f-mono); font-size: 5.6pt; letter-spacing: .16em; text-transform: uppercase; color: var(--p-dim) }
+.wr .gstamp .ar { font-family: var(--f-ar); letter-spacing: 0; text-transform: none; font-size: 6.6pt }
+.wr .terms { position: absolute; left: 8mm; right: 8mm; bottom: 7mm; font-size: 6.4pt; color: var(--p-dim); line-height: 1.45; display: grid; gap: 1mm }
+.wr .terms .ar { text-align: right; font-size: 7pt }
+
+/* stamp */
+.stamp { width: 40mm; height: 40mm; background: transparent; border-radius: 50% }
+.stamp svg { width: 100%; height: 100%; display: block }
+.stamp-wrap { display: flex; gap: 28px; flex-wrap: wrap; align-items: center }
+.stamp-wrap .paper-bit { background: var(--p-white); border-radius: 10px; padding: 22px; box-shadow: 0 14px 34px rgba(0,0,0,.35) }
+
+/* ---------- printing: a local Chrome opens this file with ?print=<piece> ---------- */
+.printing body { background: #fff; padding: 0 !important; margin: 0 }
+.printing body > *:not(#print-root) { display: none !important }
+.printing .pwrap { break-after: page; overflow: hidden; position: relative }
+.printing .pwrap:last-child { break-after: auto }
+.printing .pwrap > .sheet { position: absolute; transform: none; box-shadow: none; outline: 0 }
+.printing .guide { display: none }
+@media print { .guide { display: none } }
+@media (prefers-reduced-motion: no-preference) { nav a, .seg button { transition: border-color .15s ease, background .15s ease } }
+</style>
+
+<div class="wrap">
+<div class="sheet a4" data-sheet="invoice" data-size="210 297">
+            <div data-part="head"></div>
+            <div class="body iv">
+              <div class="iv-title"><h3>INVOICE</h3><span class="ar" dir="rtl">فاتورة</span></div>
+              <div class="iv-grid">
+                <div class="billto"><span class="mono">Bill to · فاتورة إلى</span>
+                  <span class="sample"><b style="font-weight:600">[Customer or garage name]</b><br>C.R. [number]<br>[Building, street, zone]<br>Doha, Qatar</span></div>
+                <dl class="kv">
+                  <dt>Invoice no.</dt><dd class="num">GE-INV-2026-0001</dd>
+                  <dt>Date</dt><dd class="num sample">31 OCT 2026</dd>
+                  <dt>Due</dt><dd class="num sample">30 NOV 2026</dd>
+                  <dt>Your ref.</dt><dd class="sample">[PO number]</dd>
+                </dl>
+              </div>
+              <table class="lines">
+                <thead><tr><th style="width:6mm">#</th><th>Description</th><th>Serial</th><th class="r" style="width:10mm">Qty</th><th class="r" style="width:24mm">Unit QAR</th><th class="r" style="width:26mm">Amount QAR</th></tr></thead>
+                <tbody>
+                  <tr class="sample"><td class="num">1</td><td>Ghost Gauge Standard<small>3.2" panel, rev C, for Maverick X3</small></td><td class="num">GE-G-000006</td><td class="r num">1</td><td class="r num">2,950.00</td><td class="r num">2,950.00</td></tr>
+                  <tr class="sample"><td class="num">2</td><td>Ghost Gauge Nano<small>0.91" display pod</small></td><td class="num">GE-N-000002</td><td class="r num">1</td><td class="r num">950.00</td><td class="r num">950.00</td></tr>
+                  <tr class="sample"><td class="num">3</td><td>GPS receiver<small>NEO-M9N, 25 Hz, with roof antenna</small></td><td class="num">—</td><td class="r num">1</td><td class="r num">650.00</td><td class="r num">650.00</td></tr>
+                  <tr class="sample"><td class="num">4</td><td>Fitting and set-up<small>Wiring to the diagnostic port, pairing, first update</small></td><td class="num">—</td><td class="r num">1</td><td class="r num">300.00</td><td class="r num">300.00</td></tr>
+                  <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                  <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                </tbody>
+              </table>
+              <div class="totals">
+                <div><span>Subtotal</span><span class="num sample">4,850.00</span></div>
+                <div><span>Discount</span><span class="num sample">0.00</span></div>
+                <div class="grand"><span>Total QAR</span><span class="num sample">4,850.00</span></div>
+              </div>
+              <div class="words"><span class="sample">Four thousand eight hundred and fifty Qatari riyals only.</span><span class="ar sample" dir="rtl">أربعة آلاف وثمانمائة وخمسون ريالاً قطرياً فقط.</span></div>
+              <div class="pay">
+                <dl class="kv">
+                  <dt>Bank</dt><dd><span data-co="bank"></span></dd>
+                  <dt>Account</dt><dd>Ghost Electronics</dd>
+                  <dt>IBAN</dt><dd><span data-co="iban"></span></dd>
+                  <dt>Terms</dt><dd>Payable within 30 days. Quote the invoice number with the transfer.</dd>
+                </dl>
+                <div class="stampbox"><span>Received by</span><span class="ar" dir="rtl">استلمه</span></div>
+              </div>
+            </div>
+            <div data-part="foot"></div>
+          </div>
+</div>
+
+<script>
+// ?inv=<name> : a real invoice. invoices/<name>.js sets window.INVOICE (README "A real invoice").
+// ?from=page : the invoice the Ghost Electronics page left in localStorage ("ghost-invoice"), from an order's page.
+{ const q = new URLSearchParams(location.search), n = q.get("inv");
+  if (q.get("from") === "page") { try { window.INVOICE = JSON.parse(localStorage.getItem("ghost-invoice")); } catch (e) {} }
+  else if (n && /^[\w-]+$/.test(n)) document.write('<script src="invoices/' + n + '.js"><\/script>'); }
+</script>
+<script>
+// Company details: fill these once and every piece picks them up. Empty shows a bracketed placeholder;
+// null means there is none (no phone, no street address yet), and its line is left out.
+const CO = {
+  cr: "258064", tel: null, email: "info@ghost.com.qa", web: "ghost.com.qa",
+  addr: null, addrAr: null,
+  bank: "", iban: "",
+};
+const PH = { cr: "[number]", tel: "+974 [number]", email: "[email]", web: "[website]", addr: "[Building, street, zone]",
+  addrAr: "[المبنى، الشارع، المنطقة]", bank: "[bank]", iban: "QA[IBAN]" };
+
+const INK = {
+  paper:  { body: "#111417", track: "#d3d9df", mint: "#52e5a6", needle: "#ff4b23", text: "#111417", tw: 15 },
+  dark:   { body: "#eceff4", track: "#3e4757", mint: "#52e5a6", needle: "#ff4b23", text: "#eceff4", tw: 15 },
+  mono:   { body: "currentColor", track: "currentColor", mint: "currentColor", needle: "currentColor", text: "currentColor", tw: 5 },
+};
+INK.screen = INK.paper;
+
+// The ghost with a tach in its belly, on its 220 x 260 grid (GhostMark.swift).
+function mark(v) {
+  const c = INK[v];
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M25 240 L55 200 L83 240 L111 200 L139 240 L167 200 L195 240 L195 105 A85 85 0 0 0 25 105 Z" stroke="${c.body}" stroke-width="14"/>
+    <path d="M60.76 158.68 A50 50 0 1 1 159.24 158.68" stroke="${c.track}" stroke-width="${c.tw}"/>
+    <path d="M60.76 158.68 A50 50 0 0 1 79.22 110.60" stroke="${c.mint}" stroke-width="15"/>
+    <path d="M110 150 L144.79 111.36" stroke="${c.needle}" stroke-width="13"/></g>
+    <circle cx="110" cy="150" r="11.5" fill="${c.body}"/>`;
+}
+const WM = `font-family="Chakra Petch, Orbitron, sans-serif" font-weight="700"`;
+const ART = {
+  mark: v => mark(v),
+  lockup: v => `${mark(v)}<text x="272" y="156" ${WM} font-size="150" textLength="440" lengthAdjust="spacingAndGlyphs" fill="${INK[v].text}">GHOST</text>
+    <text x="274" y="230" ${WM} font-size="62" textLength="436" lengthAdjust="spacing" fill="${INK[v].text}">ELECTRONICS</text>`,
+  line: v => `${mark(v)}<text x="280" y="170" ${WM} font-size="110" textLength="1300" lengthAdjust="spacing" fill="${INK[v].text}">GHOST ELECTRONICS</text>`,
+  word: v => `<text x="0" y="96" ${WM} font-size="94" textLength="1100" lengthAdjust="spacing" fill="${INK[v].text}">GHOST ELECTRONICS</text>`,
+  scale: () => {  // a gauge's tick ruler, 1 unit = 1 mm, with the needle on it
+    let s = "", w = 74;
+    for (let x = 0; x <= w + .01; x += 2) { const big = Math.round(x) % 10 === 0;
+      s += `<rect x="${x.toFixed(2)}" y="${big ? 0.6 : 1.6}" width=".18" height="${big ? 2.4 : 1.4}" fill="#c2c9d2"/>`; }
+    return s + `<rect x="${(w * .62).toFixed(2)}" y="0" width=".5" height="3" fill="#ff4b23"/>`;
+  },
+};
+function scaleSvg(mm) {
+  let s = "";
+  for (let x = 0; x <= mm + .01; x += 2) { const big = Math.round(x) % 10 === 0;
+    s += `<rect x="${x.toFixed(2)}" y="${big ? 0.6 : 1.6}" width=".18" height="${big ? 2.4 : 1.4}" fill="#c2c9d2"/>`; }
+  s += `<rect x="${(mm * .62).toFixed(2)}" y="0" width=".5" height="3" fill="#ff4b23"/>`;
+  return `<svg class="scale" viewBox="0 0 ${mm} 3" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`;
+}
+function stamp() { return ""; }
+
+const PARTS = {
+  head: () => `<div class="lh-head"><svg class="lockup" data-art="lockup" data-v="paper" viewBox="0 0 716 260"></svg>
+      <div class="ar-block" dir="rtl"><div class="ar-name">قوست إلكترونيكس</div></div></div>
+    <div class="lh-sub"><span class="mono">Digital gauges for Can-Am</span><span class="ar" dir="rtl">عدادات رقمية لمركبات كان-آم</span></div>
+    <div class="lh-rule"></div>
+    <span class="fold" style="top:99mm"></span><span class="fold" style="top:198mm"></span>`,
+  foot: () => `<div class="lh-foot">${scaleSvg(174)}<div class="cols">
+      <div><b>GHOST ELECTRONICS</b><span data-co-line="addr"><br><span data-co="addr"></span></span><br>Doha, State of Qatar</div>
+      <div>C.R. <span data-co="cr"></span><span data-co-line="tel"><br>Tel <span data-co="tel"></span></span><br><span data-co="email"></span> · <span data-co="web"></span></div>
+      <div class="ar" dir="rtl"><b>قوست إلكترونيكس</b><span data-co-line="addrAr"><br><span data-co="addrAr"></span></span><br>الدوحة، دولة قطر</div></div></div>`,
+  chead: el => `<div class="c-head"><svg data-art="line" data-v="paper" viewBox="0 0 1600 260"></svg>
+      <span class="mono">${el.dataset.ref} · ${el.dataset.page}</span></div>`,
+  cfoot: () => `<div class="c-foot">${scaleSvg(174)}<div><span class="mono">Ghost Electronics · Doha, Qatar</span><span class="ar" dir="rtl">قوست إلكترونيكس · الدوحة، قطر</span></div></div>`,
+};
+
+function build(root) {
+  root.querySelectorAll("[data-part]").forEach(el => { el.outerHTML = PARTS[el.dataset.part](el); });
+  root.querySelectorAll("[data-art]").forEach(el => {
+    const a = el.dataset.art;
+    el.innerHTML = a === "stamp" ? stamp(el.dataset.ink) : ART[a](el.dataset.v);
+    if (!el.getAttribute("aria-label")) el.setAttribute("aria-hidden", "true");
+  });
+  root.querySelectorAll("[data-co-line]").forEach(el => { if (CO[el.dataset.coLine] === null) el.remove(); });
+  root.querySelectorAll("[data-co]").forEach(el => {
+    const k = el.dataset.co, v = CO[k];
+    el.textContent = v || PH[k];
+    el.classList.toggle("ph", !v);
+  });
+}
+// ---- a real invoice: window.INVOICE fills the invoice sheet (amounts in whole or decimal riyals) ----
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = n => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function wordsEn(n) {
+  const a = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+    "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const t = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  const u = n => n < 20 ? a[n] : t[Math.floor(n / 10)] + (n % 10 ? "-" + a[n % 10] : "");
+  const h = n => n < 100 ? u(n) : a[Math.floor(n / 100)] + " hundred" + (n % 100 ? " and " + u(n % 100) : "");
+  if (n < 1000) return h(n);
+  const k = Math.floor(n / 1000), r = n % 1000;
+  return h(k) + " thousand" + (r ? (r < 100 ? " and " : " ") + h(r) : "");
+}
+function wordsAr(n) {   // the number as it stands before a masculine noun (ريال)
+  const a = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر",
+    "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"];
+  const t = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+  const hs = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
+  const u = n => n < 20 ? a[n] : (n % 10 ? a[n % 10] + " و" : "") + t[Math.floor(n / 10)];
+  const h = n => [hs[Math.floor(n / 100)], n % 100 ? u(n % 100) : ""].filter(Boolean).join(" و");
+  const k = Math.floor(n / 1000), r = n % 1000;
+  const hk = h(k).replace(/مائتان$/, "مائتا");                       // مائتا ألف
+  const th = !k ? "" : k === 1 ? "ألف" : k === 2 ? "ألفان" : k % 100 >= 3 && k % 100 <= 10 ? hk + " آلاف" : k % 100 >= 11 && r ? hk + " ألفاً" : hk + " ألف";
+  return [th, r ? h(r) : ""].filter(Boolean).join(" و");
+}
+function amountWords(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 999999) return null;   // anything else: give words / wordsAr in the invoice
+  const en = wordsEn(n); const cap = en[0].toUpperCase() + en.slice(1);
+  const m = n % 100;
+  let ar = wordsAr(n), noun = "ريال قطري";
+  if (n === 0) return { en: "Nil.", ar: "لا شيء." };
+  if (n === 1) ar = "ريال قطري واحد", noun = "";
+  else if (n === 2) ar = "ريالان قطريان", noun = "";
+  else if (m >= 3 && m <= 10) noun = "ريالات قطرية";
+  else if (m >= 11) noun = "ريالاً قطرياً";
+  else ar = ar.replace(/(مائت|ألف)ان$/, "$1ا");                    // مائتا ريال، ألفا ريال
+  return { en: `${cap} Qatari riyal${n === 1 ? "" : "s"} only.`, ar: `${[ar, noun].filter(Boolean).join(" ")} فقط.` };
+}
+function fillInvoice(inv) {
+  const sheet = document.querySelector('.sheet[data-sheet="invoice"]'); if (!sheet) return;
+  const MON = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+  const day = d => { const [y, m, dd] = d.slice(0, 10).split("-"); return `${dd} ${MON[m - 1]} ${y}`; };
+  const [hh, mm] = (inv.date.slice(11, 16) || ":").split(":");
+  const time = hh ? `${String(hh % 12 || 12).padStart(2, "0")}:${mm} ${hh < 12 ? "AM" : "PM"}` : "";
+  const c = inv.customer;
+  sheet.querySelector(".billto").innerHTML = `<span class="mono">Bill to · فاتورة إلى</span>
+    <b style="font-weight:600">${esc(c.name)}</b>${(c.lines || []).map(l => "<br>" + esc(l)).join("")}`;
+  const kv = [["Invoice no.", inv.no, 1], ["Date", day(inv.date), 1]];
+  if (time) kv.push(["Time", time, 1]);
+  const how = typeof inv.paid === "string" ? inv.paid : "";
+  if (inv.paidAmount != null) kv.push(["Status", "Part paid" + (how ? " · " + how : ""), 0]);   // told apart from paid in full below
+  else if (inv.paid) kv.push(["Status", "Paid" + (how ? " · " + how : ""), 0]);
+  if (inv.due && (inv.paidAmount != null || !inv.paid)) kv.push(["Due", day(inv.due), 1]);
+  if (inv.ref) kv.push(["Your ref.", inv.ref, 0]);
+  sheet.querySelector(".iv-grid .kv").innerHTML = kv.map(([k, v, num]) => `<dt>${k}</dt><dd${num ? ' class="num"' : ""}>${esc(v)}</dd>`).join("");
+  const open = inv.lines.some(l => l.unit == null);                // a price not known yet: a draft with placeholders
+  const ph = '<span class="ph">[price]</span>';
+  let sub = 0;
+  const rows = inv.lines.map((l, i) => { const qty = l.qty || 1, amt = l.unit == null ? null : l.unit * qty; sub += amt || 0;
+    return `<tr><td class="num">${i + 1}</td><td>${esc(l.desc)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</td>
+      <td class="num">${l.serial === "?" ? '<span class="ph">[serial]</span>' : esc(l.serial || "—")}</td><td class="r num">${qty}</td>
+      <td class="r num">${amt == null ? ph : money(l.unit)}</td><td class="r num">${amt == null ? ph : money(amt)}</td></tr>`; });
+  for (let i = rows.length; i < 4; i++) rows.push("<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>");
+  sheet.querySelector(".lines tbody").innerHTML = rows.join("");
+  // A discount is an amount, or a percent of what is left after the discounts before it.
+  let total = sub;
+  const discs = (inv.discounts || []).map(d => { const amount = d.percent != null ? Math.round(total * d.percent) / 100 : d.amount; total -= amount;
+    return { label: d.label || (d.percent != null ? d.percent + "%" : ""), amount }; });
+  total = Math.round(total * 100) / 100;
+  const part = inv.paidAmount != null && inv.paidAmount < total, owed = part ? Math.round((total - inv.paidAmount) * 100) / 100 : 0;
+  sheet.querySelector(".totals").innerHTML = `<div><span>Subtotal</span><span class="num">${open ? ph : money(sub)}</span></div>` +
+    (discs.length ? discs : [{ label: "", amount: 0 }]).map(d => `<div><span>Discount${d.label ? " · " + esc(d.label) : ""}</span>
+      <span class="num">${d.amount ? "−" : ""}${money(d.amount)}</span></div>`).join("") +
+    `<div class="grand"><span>Total QAR</span><span class="num">${open ? ph : money(total)}</span></div>` +
+    (part ? `<div><span>Paid</span><span class="num">−${money(inv.paidAmount)}</span></div>
+      <div class="due"><span>Balance due</span><span class="num">${money(owed)}</span></div>` : "");
+  const w = open ? null : (inv.words ? { en: inv.words, ar: inv.wordsAr } : amountWords(total));
+  sheet.querySelector(".words").innerHTML = w ? `<span>${esc(w.en)}</span><span class="ar" dir="rtl">${esc(w.ar)}</span>`
+    : `<span class="ph">[amount in words]</span><span class="ar ph" dir="rtl">[المبلغ كتابةً]</span>`;
+  sheet.querySelector(".pay .kv").innerHTML = part
+    ? `<dt>Paid</dt><dd>${money(inv.paidAmount)} QAR received${how ? " by " + esc(how) : ""}.</dd><dt>Balance</dt><dd>${money(owed)} QAR still to pay.</dd>` +
+      (CO.bank ? `<dt>Bank</dt><dd>${esc(CO.bank)}</dd><dt>Account</dt><dd>Ghost Electronics</dd><dt>IBAN</dt><dd>${esc(CO.iban || "")}</dd>` : "") +
+      (inv.terms ? `<dt>Terms</dt><dd>${esc(inv.terms)}</dd>` : "")
+    : inv.paid
+    ? `<dt>Payment</dt><dd>Paid in full${inv.paid === true ? "" : " by " + esc(inv.paid)}. Thank you.</dd>${inv.terms ? `<dt>Note</dt><dd>${esc(inv.terms)}</dd>` : ""}`
+    : (open || CO.bank ? `<dt>Bank</dt><dd><span data-co="bank"></span></dd><dt>Account</dt><dd>Ghost Electronics</dd><dt>IBAN</dt><dd><span data-co="iban"></span></dd>` : "") +
+      `<dt>Payment</dt><dd>${open ? "" : money(total) + " QAR to pay. "}${esc(inv.terms || "Quote the invoice number when you pay.")}</dd>`;
+  if (inv.receivedBy) sheet.querySelector(".stampbox").insertAdjacentHTML("beforeend", `<span class="by">${esc(inv.receivedBy)}</span>`);
+  document.title = inv.no;
+}
+if (window.INVOICE) fillInvoice(window.INVOICE);
+build(document);
+
+// Show each sheet at its true proportions, scaled to the width it has.
+function fit() {
+  document.querySelectorAll(".frame").forEach(f => {
+    const s = f.querySelector(".sheet"); if (!s) return;
+    const k = Math.min(+f.dataset.max || 1, f.clientWidth / s.offsetWidth);
+    s.style.transform = `scale(${k})`;
+    f.style.height = (s.offsetHeight * k) + "px";
+  });
+}
+
+const q = new URLSearchParams(location.search);
+if (q.get("print")) {
+  // ?print=<sheet>&blank=1&bleed=3 : only that piece, page sized to it, for Chrome's print-to-PDF.
+  const id = q.get("print"), bleed = +(q.get("bleed") || 0);
+  document.documentElement.classList.add("printing");
+  if (q.get("blank")) document.body.classList.add("blank");
+  const sheets = [...document.querySelectorAll(`.sheet[data-sheet="${id}"]`)];
+  const [w, h] = sheets[0].dataset.size.split(" ").map(Number);
+  const root = document.createElement("div"); root.id = "print-root";
+  sheets.forEach(s => {
+    const p = document.createElement("div"); p.className = "pwrap";
+    p.style.cssText = `width:${w + 2 * bleed}mm;height:${h + 2 * bleed}mm;background:${getComputedStyle(s).backgroundColor}`;
+    s.style.left = s.style.top = bleed + "mm";
+    p.appendChild(s); root.appendChild(p);
+  });
+  document.body.appendChild(root);
+  const st = document.createElement("style");
+  st.textContent = `@page { size: ${w + 2 * bleed}mm ${h + 2 * bleed}mm; margin: 0 }`;
+  document.head.appendChild(st);
+  // &auto=1 : open the print dialog once the fonts are in (Save as PDF; the file is named after document.title).
+  if (q.get("auto")) addEventListener("load", () => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(print, 250)));
+} else {
+  const sample = document.getElementById("mode-sample"), blank = document.getElementById("mode-blank");
+  const setMode = b => { document.body.classList.toggle("blank", b); sample.setAttribute("aria-pressed", !b); blank.setAttribute("aria-pressed", b); };
+  sample.addEventListener("click", () => setMode(false));
+  blank.addEventListener("click", () => setMode(true));
+  fit();
+  new ResizeObserver(fit).observe(document.body);
+  if (document.fonts) document.fonts.ready.then(fit);
+}
+</script>

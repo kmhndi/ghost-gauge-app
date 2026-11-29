@@ -3115,11 +3115,15 @@ function mcust(arg) {
 
 // ---------- one order ----------
 // The order as the file tools/stationery/make_invoice.sh draws an invoice from (README there, "A real invoice").
-function oInvoiceFile(o, c) {
+function oInvoice(o, c) {
   const lines = o.lines.map(l => ({ desc:l.desc, ...(l.note ? { note:l.note + (l.free ? ', free of charge' : '') } : l.free ? { note:'Free of charge' } : {}), ...(l.serial ? { serial:l.serial } : {}), qty:+l.qty, unit:+l.unit }));
   const discounts = [...o.lines.filter(l => l.free).map(l => ({ label:l.desc.toLowerCase(), amount:l.qty * l.unit })), ...(o.discount ? [{ label:`${+o.discount}%`, percent:+o.discount }] : [])];
   const inv = { no:o.no, date:o.on_date, customer:{ name:c.name, lines:[c.phone, c.cr ? `C.R. ${c.cr}` : '', 'Doha, Qatar'].filter(Boolean) }, lines, discounts,
     ...(o.status === 'part' ? { paidAmount:o.paid } : {}), paid:o.status === 'paid', receivedBy:'CEO Mr. Khalid Al-Mohannadi' };
+  return inv;
+}
+function oInvoiceFile(o, c) {
+  const inv = oInvoice(o, c);
   return `// Invoice ${o.no}, from its order on the Ghost Electronics page. Put this file in tools/stationery/invoices/, then:\n//   sh tools/stationery/make_invoice.sh ${o.no}\nwindow.INVOICE = ${JSON.stringify(inv, null, 2)};\n`;
 }
 function morder(arg) {
@@ -3147,6 +3151,12 @@ function morder(arg) {
       if (why == null) return;
       if (await writeMoney(sb.rpc('money_order_cancel', { p_id:o.id, p_why:why }), `${o.no} cancelled`)) rerender();
     });
+    // The PDF: invoice.html (tools/stationery/stationery.html, published beside this page) draws the order on the
+    // invoice sheet and opens the print dialog; Save as PDF names the file after the invoice number.
+    $('#oPdf')?.addEventListener('click', () => {
+      localStorage.setItem('ghost-invoice', JSON.stringify(oInvoice(o, c)));
+      if (!window.open('invoice.html?print=invoice&from=page&auto=1', '_blank')) toast('The browser blocked the new tab: allow pop-ups for this page', true);
+    });
     $('#oFileDl')?.addEventListener('click', () => { const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([oInvoiceFile(o, c)], { type:'text/javascript' })); a.download = `${o.no}.js`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   });
@@ -3172,7 +3182,7 @@ function morder(arg) {
         ${o.discount ? `<tr><td class="ind">Discount, ${+o.discount} %</td><td class="r num">−${qa(o.discounted)}</td></tr>` : ''}
         <tr class="mtot"><td>Total</td><td class="r num">${qa(o.total)}</td></tr>
       </tbody></table>
-      <div class="tools" style="margin-top:14px"><button class="btn" id="oFileDl" type="button">Download the invoice’s file</button>
+      <div class="tools" style="margin-top:14px"><button class="btn gold" id="oPdf" type="button">Download the invoice (PDF)</button><button class="btn" id="oFileDl" type="button">The invoice’s data file</button>
         ${o.status === 'unpaid' && canEdit('money') ? '<button class="btn danger ro-hide" id="oCancel" type="button">Cancel the order</button>' : ''}</div>
       ${o.status === 'part' ? '<p class="dim" style="font-size:12.5px;margin:10px 0 0">To cancel an order that has money in, undo its payments first: open each one below.</p>' : ''}
     </section>

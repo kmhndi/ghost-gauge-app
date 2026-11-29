@@ -530,7 +530,7 @@ const AREAS = [['board', 'Board and calendar'], ['inventory', 'Inventory'], ['un
 const ACTS = [['costs', 'See what parts cost', 'Prices on parts and orders in the inventory'], ['grant', 'Give or take credits', 'On a garage’s page'],
   ['prices', 'Change prices', 'The credit packs Studio sells'], ['cancel', 'Cancel a Pro serial', 'A wrong serial, within 7 days'], ['licence', 'Answer and revoke licences', 'Issue, refuse, revoke and restore']];
 const PAGE_AREA = { units:'units', unit:'units', garages:'garages', garage:'garages', credits:'credits', pros:'pros', licences:'licences',
-  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money' };
+  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money', mbill:'money' };
 const TAB_AREA = { board:'board', calendar:'board', inventory:'inventory', units:'units', garages:'garages', credits:'credits', pros:'pros', licences:'licences', money:'money', team:'team' };
 let ACCESS = null;
 const isOwner = () => !!ACCESS?.owner;
@@ -585,7 +585,7 @@ function render() {
   const waiting = D.requests.filter(r => r.status === 'pending').length;
   $('nav.tabs a[href="#licences"]').innerHTML = `Licences${waiting ? ` <span class="count">${waiting}</span>` : ''}`;
   const v = $('#view');
-  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder };
+  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder, mbill };
   const inv = ['inventory', 'part', 'receive', 'scan', 'bin', 'assemble'].includes(page);
   document.body.classList.toggle('invpage', inv); v.classList.toggle('inv', inv);
   const area = PAGE_AREA[page], ro = !!area && !canEdit(area);
@@ -2556,7 +2556,7 @@ function invCount() {
 // Every entry and its lines, fetched whole: years of a small company's books are a few thousand rows. The page only shows
 // them and works out the reports; each form is one database function, which checks the entry, writes its lines and refuses
 // one that doesn't balance. Nothing is ever changed: a mistake is undone with a correction.
-const MKIND = { out:'Money out', in:'Money in', sale:'An order, not paid yet', partner_in:'Partner put in', repay:'Repaid to a partner', draw:'Taken out by a partner', journal:'Between accounts', correction:'Correction' };
+const MKIND = { out:'Money out', bill:'A bill, not paid yet', in:'Money in', sale:'An order, not paid yet', partner_in:'Partner put in', repay:'Repaid to a partner', draw:'Taken out by a partner', journal:'Between accounts', correction:'Correction' };
 const MCUR = ['QAR', 'USD', 'EUR', 'GBP', 'CNY'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const PCOL = ['var(--gold)', 'var(--cool)', 'var(--ok)', 'var(--warn)'];
@@ -2581,11 +2581,12 @@ const toAgree = '<span class="badge soon">TO AGREE</span>';
 async function loadMoney() {
   try {
     const soft = p => p.catch(() => []);          // the tables of Still owed, on a database that has them
-    const [accounts, partners, settings, entries, lines, months, customers, orders, links] = await Promise.all([
+    const [accounts, partners, settings, entries, lines, months, customers, orders, links, bills, blinks] = await Promise.all([
       q(sb.from('money_accounts').select('*').order('code')), q(sb.from('money_partners').select('*').order('sort')),
       q(sb.from('money_settings').select('*').maybeSingle()), all('money_entries', 'id'), all('money_lines', 'id'), q(sb.from('money_months').select('*')),
-      soft(all('money_customers', 'id')), soft(all('money_orders', 'id')), soft(all('money_order_entries', 'entry_id'))]);
-    return moneyPrep({ accounts, partners, settings, entries, lines, months, customers, orders, links });
+      soft(all('money_customers', 'id')), soft(all('money_orders', 'id')), soft(all('money_order_entries', 'entry_id')),
+      soft(all('money_bills', 'id')), soft(all('money_bill_entries', 'entry_id'))]);
+    return moneyPrep({ accounts, partners, settings, entries, lines, months, customers, orders, links, bills, blinks });
   } catch (e) { toast(`Couldn’t load the money: ${e.message}`, true); return null; }
 }
 function moneyPrep(m) {
@@ -2614,6 +2615,16 @@ function moneyPrep(m) {
     c.orders.push(o); if (o.status !== 'cancelled') { c.owed = r2(c.owed + o.owed); c.invoiced = r2(c.invoiced + o.invoiced); c.paid = r2(c.paid + o.paid); } });
   m.orders.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id);
   m.customers.forEach(c => c.orders.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id));
+  // suppliers' bills, and what each bill's entries (corrections included) say: what it cost, what was paid, still to pay
+  m.bills = (m.bills || []).map(b => ({ ...b, id:Number(b.id), total:+b.total, amount_orig:+b.amount_orig, rate:+b.rate, entries:[], billed:0, paid:0, owed:0 }));
+  m.billById = new Map(m.bills.map(b => [b.id, b]));
+  (m.blinks || []).forEach(x => { const b = m.billById.get(Number(x.bill_id)), e = m.byId.get(Number(x.entry_id)); if (!b || !e) return;
+    b.entries.push(e); e.bill = b;
+    e.lines.forEach(l => { const k = m.acct.get(l.account)?.kind;
+      if (['expense', 'cogs', 'stock', 'equipment'].includes(k)) b.billed += l.amount; else if (['cash', 'loan', 'capital'].includes(k)) b.paid -= l.amount; else if (k === 'payable') b.owed -= l.amount; }); });
+  m.bills.forEach(b => { b.billed = r2(b.billed); b.paid = r2(b.paid); b.owed = r2(b.owed);
+    b.status = b.billed < 0.005 && Math.abs(b.owed) < 0.005 ? 'cancelled' : b.owed < 0.005 ? 'paid' : b.paid > 0.005 ? 'part' : 'unpaid'; });
+  m.bills.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id);
   m.settings = m.settings || {};
   m.months = (m.months || []).map(x => ({ ...x, statement:+x.statement, books:+x.books, ym:String(x.month).slice(0, 7) }));
   return m;
@@ -2630,7 +2641,8 @@ function mCategory(e) {
   const nonCash = e.lines.filter(l => mAcct(l.account).kind !== 'cash');
   if (e.kind === 'correction') { const o = M().byId.get(Number(e.corrects)); return o ? mCategory(o) : ''; }
   if (e.kind === 'journal') { const dr = e.lines.find(l => l.amount > 0), cr = e.lines.find(l => l.amount < 0); return `${mAcct(dr?.account).name} ← ${mAcct(cr?.account).name}`; }
-  if (e.kind === 'out') return mAcct(e.lines.find(l => l.amount > 0)?.account).name;
+  if (e.kind === 'out') { const a = mAcct(e.lines.find(l => l.amount > 0)?.account); return a.kind === 'payable' ? 'Payment on a bill' : a.name; }
+  if (e.kind === 'bill') return mAcct(e.lines.find(l => l.amount > 0)?.account).name;
   if (e.kind === 'sale') return mAcct(e.lines.find(l => l.amount < 0)?.account).name;
   if (e.kind === 'in') { const a = mAcct(e.lines.find(l => l.amount < 0)?.account); return a.kind === 'receivable' ? 'Payment on an order' : a.name; }
   return mAcct((nonCash[0] || e.lines[0])?.account).name;
@@ -2641,6 +2653,7 @@ function mWho(e) {               // who paid, or where the money went
   if (src.kind === 'out' && src.partner) return { dot:PCOL[pIdx(src.partner)], text:`${esc(pName(src.partner))}’s card`, sub:src.lines.some(l => mAcct(l.account).kind === 'capital') ? 'counted as capital' : `owed to ${esc(pName(src.partner))}` };
   if (src.kind === 'journal') return { dot:'', text:'<span class="dim">no cash moved</span>' };
   if (src.kind === 'sale') return { dot:'', text:'<span class="dim">owed by the customer</span>' };
+  if (src.kind === 'bill') return { dot:'', text:'<span class="dim">owed to the supplier</span>' };
   if (!cashL) return { dot:'', text:'' };
   return { dot:'var(--dim)', text:`${cashL.amount > 0 ? 'into ' : ''}${esc(mAcct(cashL.account).name)}` };
 }
@@ -2650,8 +2663,10 @@ function mAmountCell(e) {
   return `<span class="dim">${e.kind === 'correction' ? '±' : ''}${qa(e.amount)}</span>`;
 }
 const mReceipt = e => (e.receipt ? `<span class="badge active">${esc((e.receipt.split('.').pop() || 'file').toUpperCase().slice(0, 4))}</span>`
-  : ['out', 'in', 'partner_in', 'repay', 'draw'].includes(e.kind) && mLive(e) ? '<span class="badge soon">MISSING</span>' : '<span class="dim">—</span>');
-const needsReceipt = e => mLive(e) && !e.receipt && ['out', 'in', 'partner_in'].includes(e.kind);
+  : ['out', 'bill', 'in', 'partner_in', 'repay', 'draw'].includes(e.kind) && mLive(e) ? '<span class="badge soon">MISSING</span>' : '<span class="dim">—</span>');
+const needsReceipt = e => mLive(e) && !e.receipt && ['out', 'bill', 'in', 'partner_in'].includes(e.kind);
+// something bought: money out or a bill, but not a payment on a bill, which was counted when the bill was
+const mIsCost = e => mLive(e) && ['out', 'bill'].includes(e.kind) && !e.lines.some(l => l.amount > 0 && mAcct(l.account).kind === 'payable');
 
 function mPartner(p) {
   const cap = pAcct(p.id, 'capital'), loan = pAcct(p.id, 'loan'), draw = pAcct(p.id, 'drawings');
@@ -2693,24 +2708,24 @@ function mWearDue() {               // last month's equipment wear, if there is 
 }
 
 function mHead(sub) {
-  const subs = [['', 'Overview'], ['tx', 'Transactions'], ['owed', 'Still owed'], ['partners', 'Partners'], ['reports', 'Reports'], ['checks', 'Receipts and bank']];
-  const missing = M().entries.filter(needsReceipt).length, owing = M().orders.filter(o => o.owed > 0.005).length;
+  const subs = [['', 'Overview'], ['tx', 'Transactions'], ['owed', 'Still owed'], ['pay', 'To pay'], ['partners', 'Partners'], ['reports', 'Reports'], ['checks', 'Receipts and bank']];
+  const missing = M().entries.filter(needsReceipt).length, owing = M().orders.filter(o => o.owed > 0.005).length, toPay = M().bills.filter(b => b.owed > 0.005).length;
   return `<div class="tools" style="justify-content:space-between;align-items:flex-end">
       <div><h1>Money</h1><div class="dim" style="font-size:13px">Everything Ghost Electronics has put in, spent and earned, in QAR.</div></div>
       <div class="tools ro-hide"><a class="btn gold" href="#money/out">Money out</a><a class="btn" href="#money/in">Money in</a><a class="btn" href="#money/order">New order</a><a class="btn" href="#money/partner">Partner put in</a><a class="btn" href="#money/repay">Pay a partner</a><a class="btn" href="#money/journal">Between accounts</a></div>
     </div>
-    <nav class="mnav" aria-label="Money">${subs.map(([k, n]) => `<a href="#money${k ? '/' + k : ''}" ${sub === k ? 'aria-current="page"' : ''}>${n}${k === 'checks' && missing ? ` <span class="count">${missing}</span>` : k === 'owed' && owing ? ` <span class="count">${owing}</span>` : ''}</a>`).join('')}</nav>`;
+    <nav class="mnav" aria-label="Money">${subs.map(([k, n]) => `<a href="#money${k ? '/' + k : ''}" ${sub === k ? 'aria-current="page"' : ''}>${n}${k === 'checks' && missing ? ` <span class="count">${missing}</span>` : k === 'owed' && owing ? ` <span class="count">${owing}</span>` : k === 'pay' && toPay ? ` <span class="count">${toPay}</span>` : ''}</a>`).join('')}</nav>`;
 }
 
 function moneyTab(sub) {
   if (!M()) return '<h1>Money</h1><p class="panel">The money didn’t load. Try Refresh.</p>';
-  const views = { tx:moneyTx, owed:moneyOwed, order:moneyOrderForm, partners:moneyPartners, reports:moneyReports, checks:moneyChecks, out:() => moneyForm('out'), in:() => moneyForm('in'),
+  const views = { tx:moneyTx, owed:moneyOwed, pay:moneyToPay, order:moneyOrderForm, partners:moneyPartners, reports:moneyReports, checks:moneyChecks, out:() => moneyForm('out'), in:() => moneyForm('in'),
     partner:() => moneyForm('partner'), repay:() => moneyForm('repay'), journal:() => moneyForm('journal') };
   if (views[sub]) return views[sub]();
   const E = M().entries, now = today().slice(0, 7);
   const cash = mKindSum('cash'), stock = mKindSum('stock');
   const parts = M().partners.map(mPartner), putIn = parts.reduce((n, x) => n + x.putIn, 0), capital = parts.reduce((n, x) => n + x.capital, 0), owed = parts.reduce((n, x) => n + x.owed, 0);
-  const thisMonth = E.filter(e => mLive(e) && e.kind === 'out' && e.on_date.startsWith(now));
+  const thisMonth = E.filter(e => mIsCost(e) && e.on_date.startsWith(now));
   const spent = thisMonth.reduce((n, e) => n + e.amount, 0);
   const kept = thisMonth.reduce((n, e) => n + e.lines.filter(l => ['stock', 'equipment'].includes(mAcct(l.account).kind) && l.amount > 0).reduce((s, l) => s + l.amount, 0), 0);
   const burn = mBurn(), runway = burn > 0 ? cash / burn : null;
@@ -2720,7 +2735,7 @@ function moneyTab(sub) {
   if (costed.length) invValue = costed.reduce((n, i) => n + i.on_hand * i.unit_cost * (QAR_RATE[i.currency] || 1), 0);
   // where the money went: every money-out by what it bought
   const went = {};
-  E.filter(e => mLive(e) && e.kind === 'out').forEach(e => { const l = e.lines.find(x => x.amount > 0); if (l) went[l.account] = (went[l.account] || 0) + l.amount; });
+  E.filter(mIsCost).forEach(e => { const l = e.lines.find(x => x.amount > 0); if (l) went[l.account] = (went[l.account] || 0) + l.amount; });
   const wentRows = Object.entries(went).sort((a, b) => b[1] - a[1]), wentAll = wentRows.reduce((n, [, v]) => n + v, 0);
   const isKept = c => ['stock', 'equipment'].includes(mAcct(c).kind);
   const maxPut = Math.max(1, ...parts.map(x => x.putIn));
@@ -2733,12 +2748,15 @@ function moneyTab(sub) {
   if (!agreed()) todo.push(['The partners’ agreement isn’t settled yet', '#money/partners', 'Agreement']);
   const owedOrders = M().orders.filter(o => o.owed > 0.005), owedAll = owedOrders.reduce((n, o) => n + o.owed, 0);
   if (owedOrders.length) todo.push([`${owedOrders.length === 1 ? esc(mCust(owedOrders[0].customer)?.name || 'A customer') + ' still owes' : owedOrders.length + ' orders still owe'} ${qa(owedAll)}`, '#money/owed', 'Still owed']);
+  const dueBills = M().bills.filter(b => b.owed > 0.005), dueAll = dueBills.reduce((n, b) => n + b.owed, 0);
+  if (dueBills.length) todo.push([`${dueBills.length === 1 ? esc(dueBills[0].supplier) + ' is still owed' : dueBills.length + ' bills still need'} ${qa(dueAll)}`, '#money/pay', 'To pay']);
   const wear = mWearDue();
   if (wear) todo.push([`Equipment wear for ${ymName(wear.ym)} isn’t recorded (${qa(wear.amount)})`, '#money/reports', 'Record it']);
   return `${mHead('')}
   <div class="tiles">
     <div class="tile"><span>Cash</span><b>${qa0(cash)}</b><i>${bank.length ? lastOk ? `bank matched to ${ymName(lastOk.ym)}` : 'bank not matched yet' : 'nothing recorded yet'}</i></div>
     <div class="tile"><span>Still owed to us</span><b style="color:${owedAll > 0.005 ? 'var(--warn)' : 'inherit'}">${qa0(owedAll)}</b><i>${owedOrders.length ? `${owedOrders.length} ${owedOrders.length === 1 ? 'order' : 'orders'} not paid in full` : 'every order is paid'}</i></div>
+    <div class="tile"><span>Still to pay</span><b style="color:${dueAll > 0.005 ? 'var(--warn)' : 'inherit'}">${qa0(dueAll)}</b><i>${dueBills.length ? `${dueBills.length} ${dueBills.length === 1 ? 'bill' : 'bills'} not paid in full` : 'every bill is paid'}</i></div>
     <div class="tile"><span>Put in by partners</span><b>${qa0(putIn)}</b><i>${qa0(capital)} capital · ${qa0(owed)} owed back</i></div>
     <div class="tile"><span>Spent in ${MONTHS[+now.slice(5) - 1]}</span><b>${qa0(spent)}</b><i>${kept ? `${qa0(kept)} of it became stock or equipment` : 'all of it running costs'}</i></div>
     <div class="tile"><span>Running costs a month</span><b>${qa0(burn)}</b><i>average of the last 3 months</i></div>
@@ -2779,7 +2797,7 @@ function mFiltered() {
   return M().entries.filter(e => {
     const k = e.kind === 'correction' ? M().byId.get(Number(e.corrects))?.kind : e.kind;
     if (mView.kind === 'in' && !['in', 'sale'].includes(k)) return false;
-    if (mView.kind === 'out' && k !== 'out') return false;
+    if (mView.kind === 'out' && !['out', 'bill'].includes(k)) return false;
     if (mView.kind === 'partners' && !['partner_in', 'repay', 'draw'].includes(k)) return false;
     if (mView.kind === 'other' && k !== 'journal') return false;
     if (mView.month && !e.on_date.startsWith(mView.month)) return false;
@@ -2816,7 +2834,7 @@ function moneyTx() {
       <td class="wrap">${esc(e.title)}${e.kind === 'correction' ? ' <span class="badge">CORRECTION</span>' : e.undone ? ' <span class="badge cancelled">UNDONE</span>' : ''}${e.vendor ? `<small class="msub">${esc(e.vendor)}</small>` : ''}</td>
       <td>${esc(mCategory(e))}</td><td>${w.dot ? `<span class="mdot" style="background:${w.dot}"></span>` : ''}${w.text}${w.sub ? `<small class="msub">${w.sub}</small>` : ''}</td>
       <td class="r dim">${e.currency !== 'QAR' ? `${e.currency} ${qa(e.amount_orig)}` : '—'}</td><td class="r num">${mAmountCell(e)}</td><td>${mReceipt(e)}</td>
-      <td>${e.order ? `<a href="#morder/${e.order.id}" class="mono">${esc(e.order.no)}</a>` : e.inv_order ? `<a href="#inventory/orders">Order ${e.inv_order}</a>` : e.ref ? `<span class="mono">${esc(e.ref)}</span>` : '<span class="dim">—</span>'}</td></tr>`; }).join('')}
+      <td>${e.order ? `<a href="#morder/${e.order.id}" class="mono">${esc(e.order.no)}</a>` : e.bill ? `<a href="#mbill/${e.bill.id}">Bill${e.bill.ref ? ` <span class="mono">${esc(e.bill.ref)}</span>` : ''}</a>` : e.inv_order ? `<a href="#inventory/orders">Order ${e.inv_order}</a>` : e.ref ? `<span class="mono">${esc(e.ref)}</span>` : '<span class="dim">—</span>'}</td></tr>`; }).join('')}
   </tbody></table></div>` : '<p class="panel empty">Nothing matches.</p>'}
   <p class="dim" style="font-size:12.5px;margin:0">Foreign amounts are turned into QAR at the day’s rate and the original kept beside it. Nothing here can be changed or deleted: open an entry to undo it with a correction.</p>`;
 }
@@ -2846,13 +2864,19 @@ function moneyForm(kind) {
   const receipt = (label) => `<label>${label}<input type="file" id="fFile" accept="image/*,application/pdf"></label>`;
   const common = `<label>Date<input type="date" id="fDate" value="${today()}" max="${today()}"></label>`;
   let body = '';
+  const how0 = kind === 'out' && mOutHow ? mOutHow : 'all'; if (kind === 'out') mOutHow = null;
   if (kind === 'out') body = `<div class="form"><label class="full">What was it for<input id="fTitle" placeholder="Molex 33472-2001 plug ×4, for the Maverick R lead"></label>
       <label>Who was paid<input id="fVendor" placeholder="LCSC"></label>${common}</div>
     <div class="form">${money3}</div>
     <fieldset class="mfs"><legend>What it bought</legend>${chips('fCat', cats, '')}
       <p class="dim" style="font-size:12.5px;margin:8px 0 0">Stock and equipment are still the company’s: they aren’t a cost until sold or worn out.</p>
       <label id="fOrderL" hidden style="margin-top:10px">Inventory order it paid for<select id="fOrder"><option value="">None</option>${mOrders().map(o => `<option value="${o.order_id}">Order ${o.order_id} · ${esc(o.supplier || 'no supplier')} · ${esc(o.ordered_on || '')}</option>`).join('')}</select></label></fieldset>
-    <fieldset class="mfs"><legend>Who paid</legend><div class="mpick">
+    ${M().acct.has('2100') ? `<fieldset class="mfs"><legend>How much of it is paid</legend><div class="mpick">
+      <label class="mcard"><input type="radio" name="fHow" value="all" ${how0 === 'all' ? 'checked' : ''}><span>All of it<small>nothing is left to pay</small></span></label>
+      <label class="mcard"><input type="radio" name="fHow" value="part" ${how0 === 'part' ? 'checked' : ''}><span>Part of it<small>the rest goes on To pay</small></span></label>
+      <label class="mcard"><input type="radio" name="fHow" value="none" ${how0 === 'none' ? 'checked' : ''}><span>Nothing yet<small>a bill to pay later</small></span></label></div>
+      <label id="fPartL" hidden style="margin-top:10px">Paid so far, <span id="fPartCur">QAR</span><input id="fPart" inputmode="decimal" class="num" placeholder="0.00"></label></fieldset>` : ''}
+    <fieldset class="mfs" id="fWhoFs"><legend>Who paid</legend><div class="mpick">
       ${cash.filter(a => a.code !== '1020').map((a, k) => `<label class="mcard"><input type="radio" name="fPaid" value="${a.code}" ${k ? '' : 'checked'}><span>${esc(a.name)}</span></label>`).join('')}
       ${parts.map(p => `<label class="mcard"><input type="radio" name="fPaid" value="${p.id}"><span>${esc(p.name)}’s card<small>personal money</small></span></label>`).join('')}</div>
       <div id="fSettle" hidden style="margin-top:12px"><p class="dim" style="margin:0 0 8px;font-size:12.5px"><span id="fSettleWho"></span> paid, so the company…</p><div class="mpick">
@@ -2906,15 +2930,16 @@ function mBindForm(kind) {
   const qarOf = () => Math.round((parseFloat(v('#fAmt')) || 0) * rate() * 100) / 100;
   function lines() {          // the same lines the database will write, to show before saving
     const a = qarOf(), P = M().partners;
-    if (kind === 'out') { const paid = r('fPaid'), cat = r('fCat'), p = P.find(x => x.id === paid);
-      return [[cat, a], [p ? pAcct(p.id, r('fSet') === 'capital' ? 'capital' : 'loan') : paid, -a]]; }
+    if (kind === 'out') { const paid = r('fPaid'), cat = r('fCat'), p = P.find(x => x.id === paid), how = r('fHow') || 'all';
+      const pq = how === 'all' ? a : how === 'none' ? 0 : Math.min(a, Math.round((parseFloat(v('#fPart')) || 0) * rate() * 100) / 100), rest = Math.round((a - pq) * 100) / 100;
+      return [[cat, a], ...(pq > 0 ? [[p ? pAcct(p.id, r('fSet') === 'capital' ? 'capital' : 'loan') : paid, -pq]] : []), ...(rest > 0.005 ? [['2100', -rest]] : [])]; }
     if (kind === 'in') return [[v('#fInto'), a], [r('fCat'), -a]];
     if (kind === 'partner') return [[v('#fInto'), a], [pAcct(v('#fPartner'), r('fAs')), -a]];
     if (kind === 'repay') return [[pAcct(v('#fPartner'), r('fAs') === 'draw' ? 'drawings' : 'loan'), a], [v('#fFrom'), -a]];
     return [[v('#fDr'), a], [v('#fCr'), -a]];
   }
   const SAY = { cash:['Money the company has', 'Money the company has'], stock:['Stock on the shelf: still the company’s money', 'Stock'], equipment:['Equipment: worn out over the months', 'Equipment'],
-    wear:['Equipment wear so far', 'Equipment wear so far'], loan:['Owed back to a partner', 'Owed back to a partner'], receivable:['Owed by customers', 'Owed by customers'], capital:['A partner’s capital', 'A partner’s capital'],
+    wear:['Equipment wear so far', 'Equipment wear so far'], loan:['Owed back to a partner', 'Owed back to a partner'], receivable:['Owed by customers', 'Owed by customers'], payable:['Owed to suppliers', 'Owed to suppliers'], capital:['A partner’s capital', 'A partner’s capital'],
     drawings:['Taken out by a partner', 'Taken out by a partner'], deferred:['Credits owed to garages as a service', 'Credits owed to garages'], income:['Earned', 'Earned'], cogs:['Cost of units sold', 'Cost of units sold'], expense:['A cost', 'A cost'] };
   // how an account's own number moves: a debit raises what the company has or spent, a credit raises what it owes, was put in or earned
   const up = (acct, amt) => (['asset', 'expense'].includes(mAcct(acct).type) ? amt : -amt) * (mAcct(acct).kind === 'wear' ? -1 : 1);
@@ -2926,6 +2951,8 @@ function mBindForm(kind) {
       const paid = r('fPaid'), p = M().partners.find(x => x.id === paid);
       $('#fSettle').hidden = !p; if (p) $('#fSettleWho').textContent = p.name;
       $('#fOrderL').hidden = mAcct(r('fCat')).kind !== 'stock' || !mOrders().length;
+      const how = r('fHow') || 'all';
+      if ($('#fPartL')) { $('#fPartL').hidden = how !== 'part'; $('#fPartCur').textContent = c; $('#fWhoFs').hidden = how === 'none'; }
     }
     if (kind === 'partner') {
       const x = mPartner(M().partners.find(p => p.id === v('#fPartner'))), S = M().settings;
@@ -2950,7 +2977,11 @@ function mBindForm(kind) {
     const p = { date:v('#fDate'), amount:v('#fAmt'), currency:cur(), rate:cur() === 'QAR' ? 1 : v('#fRate'), title:v('#fTitle'), vendor:v('#fVendor'), ref:v('#fRef'), note:v('#fNote') };
     let fn;
     if (kind === 'out') { fn = 'money_out'; Object.assign(p, { category:r('fCat'), paid_by:r('fPaid'), settle:r('fSet'), inv_order:$('#fOrderL')?.hidden ? null : v('#fOrder') || null });
-      if (!p.category) return toast('Pick what it bought', true); }
+      if (!p.category) return toast('Pick what it bought', true);
+      const how = r('fHow') || 'all';
+      if (how !== 'all') { fn = 'money_bill'; p.supplier = p.vendor; p.paid = how === 'part' ? v('#fPart') : 0;
+        if (!p.vendor.trim()) return toast('Say who was paid: a bill needs the supplier’s name', true);
+        if (how === 'part' && !(parseFloat(p.paid) > 0 && parseFloat(p.paid) < parseFloat(p.amount))) return toast('What was paid so far is more than 0 and less than the bill', true); } }
     if (kind === 'in') { fn = 'money_in'; Object.assign(p, { category:r('fCat'), into:v('#fInto') }); if (!p.category) return toast('Pick what it was', true); }
     if (kind === 'partner') { fn = 'money_partner_in'; Object.assign(p, { partner:v('#fPartner'), as:r('fAs'), into:v('#fInto') }); }
     if (kind === 'repay') { fn = 'money_repay'; Object.assign(p, { partner:v('#fPartner'), as:r('fAs'), from:v('#fFrom') }); }
@@ -2961,6 +2992,12 @@ function mBindForm(kind) {
     const { data:id, error } = await sb.rpc(fn, { p });
     if (error) { e.target.disabled = false; return toast(error.message, true); }
     let note = 'Saved';
+    if (fn === 'money_bill') {          // the answer is the bill; its receipt goes on the bill's first entry
+      D.money = await loadMoney();
+      const first = M()?.billById.get(Number(id))?.entries[0];
+      if (file && first) { note = (await mUpload(first.id, file)) ? 'Saved with its receipt' : 'Saved, but the receipt didn’t upload: add it on the entry’s page'; D.money = await loadMoney(); }
+      toast(note); location.hash = `#mbill/${id}`; return;
+    }
     if (file) note = (await mUpload(id, file)) ? 'Saved with its receipt' : 'Saved, but the receipt didn’t upload: add it on the entry’s page';
     D.money = await loadMoney(); toast(note);
     location.hash = `#mentry/${id}`;
@@ -3268,6 +3305,133 @@ function oBind() {
   drawLines();
 }
 
+// ---------- to pay: suppliers' bills (migrations/20261129180000_money_bills.sql, README "To pay and bills") ----------
+// The other side of Still owed. A bill costs its total on its day; what wasn't paid then sits in 2100 Owed to suppliers
+// until a payment takes it out. moneyPrep adds up each bill's entries, so what is still to pay always agrees with the books.
+const bBadge = b => `<span class="badge ${OSTAT[b.status][1]}">${OSTAT[b.status][0]}</span>`;
+let billView = 'owed', mOutHow = null;
+const bRow = b => `<tr class="go ${b.status === 'cancelled' ? 'mgone' : ''}" data-href="#mbill/${b.id}"><td class="dim">${esc(b.on_date)}</td>
+  <td class="wrap">${esc(b.supplier)}<small class="msub">${esc(b.title)}</small></td><td>${esc(mAcct(b.category).name)}</td>
+  <td class="r num">${qa(b.total)}</td><td class="r num">${b.paid > 0.005 ? qa(b.paid) : '<span class="dim">0.00</span>'}</td>
+  <td class="r num">${b.owed > 0.005 ? `<b style="color:var(--warn)">${qa(b.owed)}</b>` : '<span class="dim">0.00</span>'}</td><td>${bBadge(b)}</td></tr>`;
+// what an entry of a bill paid: out of the company's cash, or by a partner
+const bPaidBy = e => -e.lines.filter(l => ['cash', 'loan', 'capital'].includes(mAcct(l.account).kind)).reduce((n, l) => n + l.amount, 0);
+
+function moneyToPay() {
+  const B = M().bills, open = B.filter(b => b.owed > 0.005);
+  const total = open.reduce((n, b) => n + b.owed, 0), loose = Math.round((-mBal('2100') - total) * 100) / 100;
+  const oldest = open.map(b => b.on_date).sort()[0], days = oldest ? Math.round((new Date(today()) - new Date(oldest)) / 864e5) : 0;
+  const sup = new Map();
+  B.filter(b => b.status !== 'cancelled').forEach(b => { const k = b.supplier.trim().toLowerCase(), s = sup.get(k) || { name:b.supplier, owed:0, n:0, open:0, first:b.id };
+    s.owed += b.owed; s.n++; if (b.owed > 0.005) { s.open++; s.first = b.id; } sup.set(k, s); });
+  const sups = [...sup.values()].sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+  const parts = M().partners.map(mPartner), partOwed = parts.reduce((n, x) => n + x.owed, 0);
+  const rows = billView === 'all' ? B : open;
+  setTimeout(() => {
+    document.querySelectorAll('[data-bseg]').forEach(b => b.addEventListener('click', () => { billView = b.dataset.bseg; redraw(); }));
+    $('#bNew')?.addEventListener('click', () => { mOutHow = 'none'; });
+  });
+  return `${mHead('pay')}
+  <div class="tiles">
+    <div class="tile"><span>Still to pay</span><b style="color:${total > 0.005 ? 'var(--warn)' : 'inherit'}">${qa0(total)}</b><i>${open.length ? `${open.length} ${open.length === 1 ? 'bill' : 'bills'} not paid in full` : 'every bill is paid'}</i></div>
+    <div class="tile"><span>To suppliers</span><b>${sups.filter(s => s.owed > 0.005).length}</b><i>${sups.length ? `of ${sups.length} with a bill here` : 'no bills yet'}</i></div>
+    <div class="tile"><span>Longest waiting</span><b>${oldest ? days : '—'}${oldest ? '<small style="font-size:12px;color:var(--dim);margin-left:6px">DAYS</small>' : ''}</b><i>${oldest ? `since ${esc(oldest)}` : 'nothing is waiting'}</i></div>
+    <div class="tile"><span>Owed back to partners</span><b>${qa0(partOwed)}</b><i>what they paid from their own money</i></div>
+  </div>
+  ${Math.abs(loose) > 0.005 ? `<p class="msg bad">${qa(Math.abs(loose))} in “Owed to suppliers” isn’t tied to a bill: an entry was made between accounts by hand. The bills below are right; the account is off by that much.</p>` : ''}
+  <div class="two">
+    <section class="panel"><h2>Suppliers</h2>
+      ${sups.length ? `<table><thead><tr><th>Name</th><th class="r">Bills</th><th class="r">Still to pay</th></tr></thead><tbody>
+        ${sups.map(s => `<tr class="go" data-href="#mbill/${s.first}"><td class="wrap">${esc(s.name)}</td><td class="r num">${s.n}</td>
+          <td class="r num">${s.owed > 0.005 ? `<b style="color:var(--warn)">${qa(s.owed)}</b>` : '<span class="dim">0.00</span>'}</td></tr>`).join('')}
+      </tbody></table>` : '<p class="empty">No bills yet. A bill is something bought that isn’t all paid: record it as money out and say how much of it is paid.</p>'}</section>
+    <section class="panel"><div class="tools" style="justify-content:space-between"><h2>Partners</h2><a href="#money/partners" style="font-size:13px">Partners →</a></div>
+      <table><thead><tr><th>Name</th><th class="r">Paid for the company</th><th class="r">Owed back</th></tr></thead><tbody>
+        ${parts.map((x, k) => `<tr><td><span class="mdot" style="background:${PCOL[k]}"></span>${esc(x.p.name)}</td><td class="r num">${qa(x.lent)}</td>
+          <td class="r num">${x.owed > 0.005 ? `<b style="color:var(--warn)">${qa(x.owed)}</b>` : '<span class="dim">0.00</span>'}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="dim" style="font-size:12.5px;margin:10px 0 0">What a partner paid from their own money and the company pays back. ${partOwed > 0.005 ? '<a class="ro-hide" href="#money/repay">Pay a partner</a>' : ''}</p></section>
+  </div>
+  <div class="tools" style="justify-content:space-between"><div class="tools"><h2 style="margin:0">Bills</h2>
+      <div class="seg" role="group" aria-label="Which bills">${[['owed', 'Still to pay'], ['all', 'All']].map(([v, n]) => `<button type="button" data-bseg="${v}" aria-pressed="${billView === v}">${n}</button>`).join('')}</div></div>
+    <a class="btn gold ro-hide" href="#money/out" id="bNew">New bill</a></div>
+  ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Who and what</th><th>Counts as</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Still to pay</th><th></th></tr></thead>
+    <tbody>${rows.map(bRow).join('')}</tbody></table></div>`
+    : `<p class="panel empty">${B.length ? 'Nothing is left to pay: every bill is paid.' : 'No bills yet.'}</p>`}
+  <p class="dim" style="font-size:12.5px;margin:0">A bill counts as bought on its day. What isn’t paid yet is in the books as “Owed to suppliers”, and each payment takes it out.</p>`;
+}
+
+// ---------- one bill ----------
+function mbill(arg) {
+  if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
+  const b = M().billById.get(Number(arg));
+  if (!b) return `<p class="panel">No bill ${esc(arg)}. <a href="#money/pay">To pay</a></p>`;
+  const S = M().settings, cash = mOf('cash').filter(a => a.code !== '1020'), parts = M().partners;
+  const es = [...b.entries].sort((a, c) => a.on_date.localeCompare(c.on_date) || a.id - c.id);
+  const isCost = e => e.lines.some(l => ['expense', 'cogs', 'stock', 'equipment'].includes(mAcct(l.account).kind));
+  setTimeout(() => {
+    const from = () => $('#pFrom')?.value || '', isPartner = () => parts.some(p => p.id === from());
+    const sync = () => { if ($('#pSetL')) $('#pSetL').hidden = !isPartner(); };
+    $('#pFrom')?.addEventListener('change', sync); sync();
+    $('#pSave')?.addEventListener('click', async ev => {
+      const amt = parseFloat($('#pAmt').value);
+      if (!(amt > 0)) return toast('Type what was paid', true);
+      const file = $('#pFile')?.files?.[0];
+      if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+      ev.target.disabled = true;
+      const { data:id, error } = await sb.rpc('money_bill_pay', { p:{ bill:b.id, amount:amt, date:$('#pDate').value, paid_by:from(), settle:isPartner() ? $('#pSet').value : '', note:$('#pNote').value } });
+      if (error) { ev.target.disabled = false; return toast(error.message, true); }
+      let note = 'Payment recorded';
+      if (file) note = (await mUpload(id, file)) ? 'Payment recorded with its receipt' : 'Payment recorded, but the receipt didn’t upload: add it on the entry’s page';
+      D.money = await loadMoney(); toast(note); rerender();
+    });
+    $('#pAll')?.addEventListener('click', () => { $('#pAmt').value = b.owed.toFixed(2); });
+    $('#bSave')?.addEventListener('click', async ev => { ev.target.disabled = true;
+      const ok = await writeMoney(sb.rpc('money_bill_edit', { p:{ id:b.id, supplier:$('#bSup').value, ref:$('#bRef').value, note:$('#bNote').value } }), 'Saved');
+      ev.target.disabled = false; if (ok) rerender(); });
+    $('#bCancel')?.addEventListener('click', async () => {
+      const why = prompt('Cancel this bill? Its entry is undone with a correction and nothing is owed on it any more. Both stay in the books. Why?');
+      if (why == null) return;
+      if (await writeMoney(sb.rpc('money_bill_cancel', { p_id:b.id, p_why:why }), 'Bill cancelled')) rerender();
+    });
+  });
+  return `<a class="back" href="#money/pay">← To pay</a>
+  <h1>${esc(b.title)} ${bBadge(b)}</h1>
+  <div class="tiles">
+    <div class="tile"><span>The bill</span><b>${qa(b.total)}</b><i>QAR${b.currency !== 'QAR' ? ` · ${qa(b.amount_orig)} ${esc(b.currency)} at ${b.rate}` : ''}</i></div>
+    <div class="tile"><span>Paid</span><b>${qa(b.paid)}</b><i>${b.total > 0 ? `${Math.round(b.paid / b.total * 100)} % of it` : ''}</i></div>
+    <div class="tile"><span>Still to pay</span><b style="color:${b.owed > 0.005 ? 'var(--warn)' : 'inherit'}">${qa(b.owed)}</b><i>${b.status === 'cancelled' ? 'cancelled' : b.owed > 0.005 ? 'to ' + esc(b.supplier) : 'paid in full'}</i></div>
+  </div>
+  <div class="two">
+    <section class="panel"><h2>The bill</h2>
+      <dl class="kv" style="margin-bottom:14px"><dt>Date</dt><dd>${esc(b.on_date)}</dd><dt>Counts as</dt><dd>${esc(mAcct(b.category).name)}</dd>
+        <dt>Recorded</dt><dd>${when(b.created_at)} by ${who(b.by, false)}</dd></dl>
+      <div class="form"><label>Who is owed<input id="bSup" value="${esc(b.supplier)}" placeholder="The supplier’s name"></label>
+        <label>Their invoice number<input id="bRef" value="${esc(b.ref)}"></label>
+        <label class="full">Note<textarea id="bNote">${esc(b.note)}</textarea></label></div>
+      <p class="dim" style="font-size:12.5px;margin:10px 0 0">The supplier’s name, invoice number and note can be put right here. The date, the amount and what it bought can’t: cancel the bill and make it again.</p>
+      <div class="tools ro-hide" style="margin-top:14px"><button class="btn" id="bSave" type="button">Save</button>
+        ${b.status === 'unpaid' && canEdit('money') ? '<button class="btn danger" id="bCancel" type="button">Cancel the bill</button>' : ''}</div>
+      ${b.status === 'part' ? '<p class="dim" style="font-size:12.5px;margin:10px 0 0">To cancel a bill that has money paid, undo its payments first: open each one beside this.</p>' : ''}
+    </section>
+    <section class="panel"><h2>Payments</h2>
+      <div style="overflow-x:auto"><table><tbody>${es.map(e => { const p = bPaidBy(e), w = mWho(e); return `<tr class="go ${mLive(e) ? '' : 'mgone'}" data-href="#mentry/${e.id}"><td class="dim">${esc(e.on_date)}</td>
+        <td class="wrap" style="min-width:140px">${e.kind === 'correction' ? 'Correction' : e.kind === 'bill' ? 'The bill, nothing paid' : isCost(e) ? 'Paid with the bill' : 'Payment'}${e.undone ? ' <span class="badge cancelled">UNDONE</span>' : ''}
+          <small class="msub">${[w.text, w.sub, mReceipt(e).includes('MISSING') ? 'no receipt' : '', esc(e.kind === 'correction' ? e.note : '')].filter(Boolean).join(' · ')}</small></td>
+        <td class="r num">${Math.abs(p) > 0.005 ? (p > 0 ? '−' : '+') + qa(Math.abs(p)) : '<span class="dim">0.00</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+      ${b.owed > 0.005 ? `<div class="ro-hide" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><h2>Record a payment</h2>
+        <div class="form"><label>Amount, QAR<input id="pAmt" inputmode="decimal" class="num" style="font-size:17px" placeholder="${qa(b.owed)}"></label>
+          <label>Date<input type="date" id="pDate" value="${today()}" max="${today()}"></label>
+          <label>Paid from<select id="pFrom">${cash.map(a => `<option value="${a.code}">${esc(a.name)}</option>`).join('')}${parts.map(p => `<option value="${p.id}">${esc(p.name)}’s own money</option>`).join('')}</select></label>
+          <label id="pSetL" hidden>So the company<select id="pSet"><option value="loan" ${S.card_default !== 'capital' ? 'selected' : ''}>pays it back later (a loan)</option><option value="capital" ${S.card_default === 'capital' ? 'selected' : ''}>counts it as capital</option></select></label>
+          <label>Receipt<input type="file" id="pFile" accept="image/*,application/pdf"></label>
+          <label class="full">Note<input id="pNote" placeholder="A transfer, cash, Fawran"></label></div>
+        <div class="tools" style="margin-top:12px"><button class="btn gold" id="pSave" type="button">Record the payment</button><button class="btn" id="pAll" type="button">All ${qa(b.owed)}</button></div></div>`
+        : `<p class="dim" style="font-size:12.5px;margin:12px 0 0">${b.status === 'cancelled' ? 'Cancelled: nothing is owed.' : 'Paid in full.'}</p>`}
+    </section>
+  </div>`;
+}
+
 // ---------- one entry ----------
 function mentry(arg) {
   if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
@@ -3299,6 +3463,7 @@ function mentry(arg) {
         <dt>Category</dt><dd>${esc(mCategory(e))}</dd>
         ${w.text ? `<dt>Money</dt><dd>${w.text}${w.sub ? ` · ${w.sub}` : ''}</dd>` : ''}
         ${e.inv_order ? `<dt>Inventory</dt><dd><a href="#inventory/orders">Order ${e.inv_order}</a></dd>` : ''}
+        ${e.bill ? `<dt>Bill</dt><dd><a href="#mbill/${e.bill.id}">${esc(e.bill.title)}</a> · ${esc(e.bill.supplier)}</dd>` : ''}
         ${e.order ? `<dt>Order</dt><dd><a href="#morder/${e.order.id}" class="mono">${esc(e.order.no)}</a> · ${esc(mCust(e.order.customer)?.name || '')}</dd>`
           : e.ref ? `<dt>Reference</dt><dd class="mono">${esc(e.ref)}</dd>` : ''}
         ${e.note && !o ? `<dt>Note</dt><dd style="white-space:pre-wrap">${esc(e.note)}</dd>` : ''}
@@ -3409,6 +3574,7 @@ function moneyReports() {
     if (!other) return;            // between two cash accounts
     let k = mAcct(other.account).kind;
     if (k === 'loan') k = other.amount < 0 ? 'loan_in' : 'loan_out';
+    if (k === 'payable') k = mAcct(e.bill?.category).kind || 'expense';      // a payment on a bill: what the bill bought
     if (k === 'deferred' || k === 'receivable') k = 'income'; if (k === 'cogs') k = 'expense'; if (!FLOW.some(f => f[0] === k)) k = 'other';
     // a correction lands on the same line as what it undoes
     if (e.kind === 'correction' && k === 'loan_out') k = 'loan_in'; else if (e.kind === 'correction' && k === 'loan_in') k = 'loan_out';

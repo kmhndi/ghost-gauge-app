@@ -77,14 +77,14 @@
             "published": "2026-11-29"
           },
           "stable": {
-            "version": "1.0.100",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.100-b2.bin",
-            "bytes": 1875160,
-            "sha256": "811cfecfb35bb2461b14d10eb698a57cde32ca6ab491c95672ad21733a9bba06",
+            "version": "1.0.101",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.101-b2.bin",
+            "bytes": 1876792,
+            "sha256": "5d964caa69fd8fa406168c5f8cb9aff6ea7885d52baf552af7d9642bc66f8ce6",
             "minApp": "1.16",
             "hw": 2,
             "product": "pro",
-            "notes": "The Pro's stock screen Ghost 1 shows the belt temperature. Compiled for both Pro boards.",
+            "notes": "Pictures on the Pro's screens fit in less memory. Compiled for both Pro boards; not flashed or run on a board.",
             "published": "2026-11-29"
           }
         }

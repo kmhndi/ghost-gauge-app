@@ -66,15 +66,15 @@
       "boards": {
         "2": {
           "beta": {
-            "version": "1.0.97",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.97-b2.bin",
-            "bytes": 1836552,
-            "sha256": "2b00593410aa08576b0eba97128451c14f16dee62a0c919c28b5711cfe9bc029",
+            "version": "1.0.99",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.99-b2.bin",
+            "bytes": 1874888,
+            "sha256": "076a5f95c45e292a708a9bba88fdc1ac9b97c0cc2a33bb08dd2e2b1df9725f92",
             "minApp": "1.16",
             "hw": 2,
             "product": "pro",
-            "notes": "A Pro on a Maverick R's diagnostic port, with the stock cluster hidden behind the dash, shows the fuel and the engine mode.",
-            "published": "2026-11-23"
+            "notes": "The T113 board's two programs, written and checked on the Mac, and on every Pro two stock screens and the standing-start times for them. The Standard and the Nano only change number. Compiled for every board; not flashed.",
+            "published": "2026-11-29"
           },
           "stable": {
             "version": "1.0.97",

@@ -77,14 +77,14 @@
             "published": "2026-11-29"
           },
           "stable": {
-            "version": "1.0.99",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.99-b2.bin",
-            "bytes": 1874888,
-            "sha256": "076a5f95c45e292a708a9bba88fdc1ac9b97c0cc2a33bb08dd2e2b1df9725f92",
+            "version": "1.0.100",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.100-b2.bin",
+            "bytes": 1875160,
+            "sha256": "811cfecfb35bb2461b14d10eb698a57cde32ca6ab491c95672ad21733a9bba06",
             "minApp": "1.16",
             "hw": 2,
             "product": "pro",
-            "notes": "The T113 board's two programs, written and checked on the Mac, and on every Pro two stock screens and the standing-start times for them. The Standard and the Nano only change number. Compiled for every board; not flashed.",
+            "notes": "The Pro's stock screen Ghost 1 shows the belt temperature. Compiled for both Pro boards.",
             "published": "2026-11-29"
           }
         }

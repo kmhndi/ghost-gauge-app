@@ -334,6 +334,10 @@ tr.mgone td { opacity: .5; }
 .mfs { border: 0; padding: 0; margin: 0; min-width: 0; }
 .mfs legend { color: var(--dim); font-size: 12.5px; padding: 0; margin-bottom: 8px; }
 .mform { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+table.oln th, table.oln td { padding: 6px 8px; vertical-align: middle; position: static; }
+table.oln input:not([type=checkbox]) { width: 100%; padding: 8px 10px; }
+table.oln td:first-child { min-width: 180px; } table.oln td.s { min-width: 150px; } table.oln td.q { min-width: 64px; width: 74px; } table.oln td.p { min-width: 110px; width: 120px; }
+table.oln small { display: block; color: var(--dim); font-size: 11.5px; margin-top: 3px; }
 @media (min-width: 960px) { .mform { grid-template-columns: minmax(0, 1fr) 340px; } }
 .mline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .mline small { grid-column: 1 / -1; color: var(--dim); font-size: 12.5px; }
@@ -526,7 +530,7 @@ const AREAS = [['board', 'Board and calendar'], ['inventory', 'Inventory'], ['un
 const ACTS = [['costs', 'See what parts cost', 'Prices on parts and orders in the inventory'], ['grant', 'Give or take credits', 'On a garage’s page'],
   ['prices', 'Change prices', 'The credit packs Studio sells'], ['cancel', 'Cancel a Pro serial', 'A wrong serial, within 7 days'], ['licence', 'Answer and revoke licences', 'Issue, refuse, revoke and restore']];
 const PAGE_AREA = { units:'units', unit:'units', garages:'garages', garage:'garages', credits:'credits', pros:'pros', licences:'licences',
-  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money' };
+  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money' };
 const TAB_AREA = { board:'board', calendar:'board', inventory:'inventory', units:'units', garages:'garages', credits:'credits', pros:'pros', licences:'licences', money:'money', team:'team' };
 let ACCESS = null;
 const isOwner = () => !!ACCESS?.owner;
@@ -576,19 +580,19 @@ window.addEventListener('hashchange', render);
 function render() {
   if (!D) return;
   const [page, arg] = decodeURIComponent(location.hash.slice(1) || 'overview').split('/');
-  document.querySelectorAll('nav.tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (page === 'unit' ? 'units' : page === 'garage' ? 'garages' : page === 'item' ? 'board' : page === 'mentry' ? 'money' : ['part', 'receive', 'scan', 'bin', 'assemble'].includes(page) ? 'inventory' : page)));
+  document.querySelectorAll('nav.tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (page === 'unit' ? 'units' : page === 'garage' ? 'garages' : page === 'item' ? 'board' : ['mentry', 'mcust', 'morder'].includes(page) ? 'money' : ['part', 'receive', 'scan', 'bin', 'assemble'].includes(page) ? 'inventory' : page)));
   document.querySelectorAll('nav.tabs a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
   const waiting = D.requests.filter(r => r.status === 'pending').length;
   $('nav.tabs a[href="#licences"]').innerHTML = `Licences${waiting ? ` <span class="count">${waiting}</span>` : ''}`;
   const v = $('#view');
-  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry };
+  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder };
   const inv = ['inventory', 'part', 'receive', 'scan', 'bin', 'assemble'].includes(page);
   document.body.classList.toggle('invpage', inv); v.classList.toggle('inv', inv);
   const area = PAGE_AREA[page], ro = !!area && !canEdit(area);
   v.classList.toggle('ro', ro);
   v.innerHTML = area && !canSee(area) ? `<p class="panel">This part of the page isn’t open to you. Ask the owner if you need it. <a href="#overview">Overview</a></p>`
     : ro && ['receive', 'assemble'].includes(page) ? `<p class="panel">You can look at the inventory but not change it. <a href="#inventory">Back to the inventory</a></p>`
-    : ro && page === 'money' && ['out', 'in', 'partner', 'repay', 'journal'].includes(arg) ? `<p class="panel">You can look at the money but not record any. <a href="#money">Back to Money</a></p>`
+    : ro && (page === 'money' && ['out', 'in', 'partner', 'repay', 'journal', 'order'].includes(arg) || page === 'mcust' && String(arg).startsWith('new-')) ? `<p class="panel">You can look at the money but not record any. <a href="#money">Back to Money</a></p>`
     : (views[page] || overview)(arg);
   if (ro) {                                    // view only: the fields that would save show what's there, nothing more
     v.querySelectorAll('.form input, .form select, .form textarea, [data-licnote], [data-stepstate], [data-sf], [data-nf], [data-cnt], [data-tick], [data-setstage]').forEach(el => { el.disabled = true; });
@@ -891,7 +895,7 @@ async function loadTeam() {
 const LOG_WHAT = { units:'unit', unit_history:'unit history', garages:'garage', ledger:'credits', prices:'price', pros:'Pro', licences:'licence',
   licence_requests:'licence request', board_items:'workstream', board_steps:'step', board_notes:'calendar note', inv_items:'part', inv_moves:'stock',
   inv_boms:'build list', inv_bom_lines:'build list', inv_orders:'order', inv_order_lines:'order line', inv_holds:'hold', inv_assemblies:'assembly', admins:'team member',
-  money_entries:'money entry', money_settings:'agreement', money_partners:'partner', money_months:'bank month' };
+  money_entries:'money entry', money_settings:'agreement', money_partners:'partner', money_months:'bank month', money_customers:'customer' };
 const AREA_NAME = { ...Object.fromEntries(AREAS), team:'Team' };
 let tView = { who:'' };
 function team(sel) {
@@ -2552,7 +2556,7 @@ function invCount() {
 // Every entry and its lines, fetched whole: years of a small company's books are a few thousand rows. The page only shows
 // them and works out the reports; each form is one database function, which checks the entry, writes its lines and refuses
 // one that doesn't balance. Nothing is ever changed: a mistake is undone with a correction.
-const MKIND = { out:'Money out', in:'Money in', partner_in:'Partner put in', repay:'Repaid to a partner', draw:'Taken out by a partner', journal:'Between accounts', correction:'Correction' };
+const MKIND = { out:'Money out', in:'Money in', sale:'An order, not paid yet', partner_in:'Partner put in', repay:'Repaid to a partner', draw:'Taken out by a partner', journal:'Between accounts', correction:'Correction' };
 const MCUR = ['QAR', 'USD', 'EUR', 'GBP', 'CNY'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const PCOL = ['var(--gold)', 'var(--cool)', 'var(--ok)', 'var(--warn)'];
@@ -2576,10 +2580,12 @@ const toAgree = '<span class="badge soon">TO AGREE</span>';
 
 async function loadMoney() {
   try {
-    const [accounts, partners, settings, entries, lines, months] = await Promise.all([
+    const soft = p => p.catch(() => []);          // the tables of Still owed, on a database that has them
+    const [accounts, partners, settings, entries, lines, months, customers, orders, links] = await Promise.all([
       q(sb.from('money_accounts').select('*').order('code')), q(sb.from('money_partners').select('*').order('sort')),
-      q(sb.from('money_settings').select('*').maybeSingle()), all('money_entries', 'id'), all('money_lines', 'id'), q(sb.from('money_months').select('*'))]);
-    return moneyPrep({ accounts, partners, settings, entries, lines, months });
+      q(sb.from('money_settings').select('*').maybeSingle()), all('money_entries', 'id'), all('money_lines', 'id'), q(sb.from('money_months').select('*')),
+      soft(all('money_customers', 'id')), soft(all('money_orders', 'id')), soft(all('money_order_entries', 'entry_id'))]);
+    return moneyPrep({ accounts, partners, settings, entries, lines, months, customers, orders, links });
   } catch (e) { toast(`Couldn’t load the money: ${e.message}`, true); return null; }
 }
 function moneyPrep(m) {
@@ -2591,6 +2597,23 @@ function moneyPrep(m) {
   m.entries.forEach(e => { e.cash = e.lines.filter(l => m.acct.get(l.account)?.kind === 'cash').reduce((n, l) => n + l.amount, 0); });
   m.entries.forEach(e => { if (e.corrects) { const o = m.byId.get(Number(e.corrects)); if (o) o.undone = e; } });
   m.entries.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id);
+  // customers, their orders, and what each order's entries (corrections included) say: earned, paid, still owed
+  const r2 = v => Math.round(v * 100) / 100;
+  m.customers = (m.customers || []).map(c => ({ ...c, id:Number(c.id), discount:+c.discount, orders:[], owed:0, invoiced:0, paid:0 }));
+  m.cust = new Map(m.customers.map(c => [c.id, c]));
+  m.orders = (m.orders || []).map(o => ({ ...o, id:Number(o.id), customer:Number(o.customer), subtotal:+o.subtotal, free:+o.free, discount:+o.discount, discounted:+o.discounted, total:+o.total,
+    lines:typeof o.lines === 'string' ? JSON.parse(o.lines) : o.lines || [], entries:[], invoiced:0, paid:0, owed:0 }));
+  m.orderById = new Map(m.orders.map(o => [o.id, o]));
+  (m.links || []).forEach(x => { const o = m.orderById.get(Number(x.order_id)), e = m.byId.get(Number(x.entry_id)); if (!o || !e) return;
+    o.entries.push(e); e.order = o;
+    e.lines.forEach(l => { const k = m.acct.get(l.account)?.kind;
+      if (k === 'income' || k === 'deferred') o.invoiced -= l.amount; else if (k === 'cash') o.paid += l.amount; else if (k === 'receivable') o.owed += l.amount; }); });
+  m.orders.forEach(o => { o.invoiced = r2(o.invoiced); o.paid = r2(o.paid); o.owed = r2(o.owed);
+    o.status = o.invoiced < 0.005 && Math.abs(o.owed) < 0.005 ? 'cancelled' : o.owed < 0.005 ? 'paid' : o.paid > 0.005 ? 'part' : 'unpaid';
+    const c = m.cust.get(o.customer); if (!c) return;
+    c.orders.push(o); if (o.status !== 'cancelled') { c.owed = r2(c.owed + o.owed); c.invoiced = r2(c.invoiced + o.invoiced); c.paid = r2(c.paid + o.paid); } });
+  m.orders.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id);
+  m.customers.forEach(c => c.orders.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id));
   m.settings = m.settings || {};
   m.months = (m.months || []).map(x => ({ ...x, statement:+x.statement, books:+x.books, ym:String(x.month).slice(0, 7) }));
   return m;
@@ -2608,7 +2631,8 @@ function mCategory(e) {
   if (e.kind === 'correction') { const o = M().byId.get(Number(e.corrects)); return o ? mCategory(o) : ''; }
   if (e.kind === 'journal') { const dr = e.lines.find(l => l.amount > 0), cr = e.lines.find(l => l.amount < 0); return `${mAcct(dr?.account).name} ← ${mAcct(cr?.account).name}`; }
   if (e.kind === 'out') return mAcct(e.lines.find(l => l.amount > 0)?.account).name;
-  if (e.kind === 'in') return mAcct(e.lines.find(l => l.amount < 0)?.account).name;
+  if (e.kind === 'sale') return mAcct(e.lines.find(l => l.amount < 0)?.account).name;
+  if (e.kind === 'in') { const a = mAcct(e.lines.find(l => l.amount < 0)?.account); return a.kind === 'receivable' ? 'Payment on an order' : a.name; }
   return mAcct((nonCash[0] || e.lines[0])?.account).name;
 }
 function mWho(e) {               // who paid, or where the money went
@@ -2616,6 +2640,7 @@ function mWho(e) {               // who paid, or where the money went
   const cashL = src.lines.find(l => mAcct(l.account).kind === 'cash');
   if (src.kind === 'out' && src.partner) return { dot:PCOL[pIdx(src.partner)], text:`${esc(pName(src.partner))}’s card`, sub:src.lines.some(l => mAcct(l.account).kind === 'capital') ? 'counted as capital' : `owed to ${esc(pName(src.partner))}` };
   if (src.kind === 'journal') return { dot:'', text:'<span class="dim">no cash moved</span>' };
+  if (src.kind === 'sale') return { dot:'', text:'<span class="dim">owed by the customer</span>' };
   if (!cashL) return { dot:'', text:'' };
   return { dot:'var(--dim)', text:`${cashL.amount > 0 ? 'into ' : ''}${esc(mAcct(cashL.account).name)}` };
 }
@@ -2668,18 +2693,18 @@ function mWearDue() {               // last month's equipment wear, if there is 
 }
 
 function mHead(sub) {
-  const subs = [['', 'Overview'], ['tx', 'Transactions'], ['partners', 'Partners'], ['reports', 'Reports'], ['checks', 'Receipts and bank']];
-  const missing = M().entries.filter(needsReceipt).length;
+  const subs = [['', 'Overview'], ['tx', 'Transactions'], ['owed', 'Still owed'], ['partners', 'Partners'], ['reports', 'Reports'], ['checks', 'Receipts and bank']];
+  const missing = M().entries.filter(needsReceipt).length, owing = M().orders.filter(o => o.owed > 0.005).length;
   return `<div class="tools" style="justify-content:space-between;align-items:flex-end">
       <div><h1>Money</h1><div class="dim" style="font-size:13px">Everything Ghost Electronics has put in, spent and earned, in QAR.</div></div>
-      <div class="tools ro-hide"><a class="btn gold" href="#money/out">Money out</a><a class="btn" href="#money/in">Money in</a><a class="btn" href="#money/partner">Partner put in</a><a class="btn" href="#money/repay">Pay a partner</a><a class="btn" href="#money/journal">Between accounts</a></div>
+      <div class="tools ro-hide"><a class="btn gold" href="#money/out">Money out</a><a class="btn" href="#money/in">Money in</a><a class="btn" href="#money/order">New order</a><a class="btn" href="#money/partner">Partner put in</a><a class="btn" href="#money/repay">Pay a partner</a><a class="btn" href="#money/journal">Between accounts</a></div>
     </div>
-    <nav class="mnav" aria-label="Money">${subs.map(([k, n]) => `<a href="#money${k ? '/' + k : ''}" ${sub === k ? 'aria-current="page"' : ''}>${n}${k === 'checks' && missing ? ` <span class="count">${missing}</span>` : ''}</a>`).join('')}</nav>`;
+    <nav class="mnav" aria-label="Money">${subs.map(([k, n]) => `<a href="#money${k ? '/' + k : ''}" ${sub === k ? 'aria-current="page"' : ''}>${n}${k === 'checks' && missing ? ` <span class="count">${missing}</span>` : k === 'owed' && owing ? ` <span class="count">${owing}</span>` : ''}</a>`).join('')}</nav>`;
 }
 
 function moneyTab(sub) {
   if (!M()) return '<h1>Money</h1><p class="panel">The money didn’t load. Try Refresh.</p>';
-  const views = { tx:moneyTx, partners:moneyPartners, reports:moneyReports, checks:moneyChecks, out:() => moneyForm('out'), in:() => moneyForm('in'),
+  const views = { tx:moneyTx, owed:moneyOwed, order:moneyOrderForm, partners:moneyPartners, reports:moneyReports, checks:moneyChecks, out:() => moneyForm('out'), in:() => moneyForm('in'),
     partner:() => moneyForm('partner'), repay:() => moneyForm('repay'), journal:() => moneyForm('journal') };
   if (views[sub]) return views[sub]();
   const E = M().entries, now = today().slice(0, 7);
@@ -2706,11 +2731,14 @@ function moneyTab(sub) {
   if (unmatched.length) todo.push([`${unmatched.length === 1 ? ymName(unmatched[0].ym) + ' isn’t' : unmatched.length + ' months aren’t'} matched to the bank statement`, '#money/checks', 'Match']);
   parts.filter(x => x.owed > 0.005).forEach(x => todo.push([`The company owes ${esc(x.p.name)} ${qa(x.owed)}`, '#money/repay', 'Repay']));
   if (!agreed()) todo.push(['The partners’ agreement isn’t settled yet', '#money/partners', 'Agreement']);
+  const owedOrders = M().orders.filter(o => o.owed > 0.005), owedAll = owedOrders.reduce((n, o) => n + o.owed, 0);
+  if (owedOrders.length) todo.push([`${owedOrders.length === 1 ? esc(mCust(owedOrders[0].customer)?.name || 'A customer') + ' still owes' : owedOrders.length + ' orders still owe'} ${qa(owedAll)}`, '#money/owed', 'Still owed']);
   const wear = mWearDue();
   if (wear) todo.push([`Equipment wear for ${ymName(wear.ym)} isn’t recorded (${qa(wear.amount)})`, '#money/reports', 'Record it']);
   return `${mHead('')}
   <div class="tiles">
     <div class="tile"><span>Cash</span><b>${qa0(cash)}</b><i>${bank.length ? lastOk ? `bank matched to ${ymName(lastOk.ym)}` : 'bank not matched yet' : 'nothing recorded yet'}</i></div>
+    <div class="tile"><span>Still owed to us</span><b style="color:${owedAll > 0.005 ? 'var(--warn)' : 'inherit'}">${qa0(owedAll)}</b><i>${owedOrders.length ? `${owedOrders.length} ${owedOrders.length === 1 ? 'order' : 'orders'} not paid in full` : 'every order is paid'}</i></div>
     <div class="tile"><span>Put in by partners</span><b>${qa0(putIn)}</b><i>${qa0(capital)} capital · ${qa0(owed)} owed back</i></div>
     <div class="tile"><span>Spent in ${MONTHS[+now.slice(5) - 1]}</span><b>${qa0(spent)}</b><i>${kept ? `${qa0(kept)} of it became stock or equipment` : 'all of it running costs'}</i></div>
     <div class="tile"><span>Running costs a month</span><b>${qa0(burn)}</b><i>average of the last 3 months</i></div>
@@ -2750,7 +2778,7 @@ function mFiltered() {
   const t = mView.text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return M().entries.filter(e => {
     const k = e.kind === 'correction' ? M().byId.get(Number(e.corrects))?.kind : e.kind;
-    if (mView.kind === 'in' && k !== 'in') return false;
+    if (mView.kind === 'in' && !['in', 'sale'].includes(k)) return false;
     if (mView.kind === 'out' && k !== 'out') return false;
     if (mView.kind === 'partners' && !['partner_in', 'repay', 'draw'].includes(k)) return false;
     if (mView.kind === 'other' && k !== 'journal') return false;
@@ -2788,7 +2816,7 @@ function moneyTx() {
       <td class="wrap">${esc(e.title)}${e.kind === 'correction' ? ' <span class="badge">CORRECTION</span>' : e.undone ? ' <span class="badge cancelled">UNDONE</span>' : ''}${e.vendor ? `<small class="msub">${esc(e.vendor)}</small>` : ''}</td>
       <td>${esc(mCategory(e))}</td><td>${w.dot ? `<span class="mdot" style="background:${w.dot}"></span>` : ''}${w.text}${w.sub ? `<small class="msub">${w.sub}</small>` : ''}</td>
       <td class="r dim">${e.currency !== 'QAR' ? `${e.currency} ${qa(e.amount_orig)}` : '—'}</td><td class="r num">${mAmountCell(e)}</td><td>${mReceipt(e)}</td>
-      <td>${e.inv_order ? `<a href="#inventory/orders">Order ${e.inv_order}</a>` : e.ref ? `<span class="mono">${esc(e.ref)}</span>` : '<span class="dim">—</span>'}</td></tr>`; }).join('')}
+      <td>${e.order ? `<a href="#morder/${e.order.id}" class="mono">${esc(e.order.no)}</a>` : e.inv_order ? `<a href="#inventory/orders">Order ${e.inv_order}</a>` : e.ref ? `<span class="mono">${esc(e.ref)}</span>` : '<span class="dim">—</span>'}</td></tr>`; }).join('')}
   </tbody></table></div>` : '<p class="panel empty">Nothing matches.</p>'}
   <p class="dim" style="font-size:12.5px;margin:0">Foreign amounts are turned into QAR at the day’s rate and the original kept beside it. Nothing here can be changed or deleted: open an entry to undo it with a correction.</p>`;
 }
@@ -2886,7 +2914,7 @@ function mBindForm(kind) {
     return [[v('#fDr'), a], [v('#fCr'), -a]];
   }
   const SAY = { cash:['Money the company has', 'Money the company has'], stock:['Stock on the shelf: still the company’s money', 'Stock'], equipment:['Equipment: worn out over the months', 'Equipment'],
-    wear:['Equipment wear so far', 'Equipment wear so far'], loan:['Owed back to a partner', 'Owed back to a partner'], capital:['A partner’s capital', 'A partner’s capital'],
+    wear:['Equipment wear so far', 'Equipment wear so far'], loan:['Owed back to a partner', 'Owed back to a partner'], receivable:['Owed by customers', 'Owed by customers'], capital:['A partner’s capital', 'A partner’s capital'],
     drawings:['Taken out by a partner', 'Taken out by a partner'], deferred:['Credits owed to garages as a service', 'Credits owed to garages'], income:['Earned', 'Earned'], cogs:['Cost of units sold', 'Cost of units sold'], expense:['A cost', 'A cost'] };
   // how an account's own number moves: a debit raises what the company has or spent, a credit raises what it owes, was put in or earned
   const up = (acct, amt) => (['asset', 'expense'].includes(mAcct(acct).type) ? amt : -amt) * (mAcct(acct).kind === 'wear' ? -1 : 1);
@@ -2956,6 +2984,290 @@ async function mOpenFile(path) {
   if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }
 
+// ---------- still owed: companies, customers and their orders (migrations/20261129120000_money_owed.sql, README "Still owed and orders") ----------
+// An order earns its total on its day; what wasn't paid then sits in 1100 Owed by customers until a payment takes it
+// out. Nothing here is typed in as "owed": moneyPrep adds up each order's entries, so it always agrees with the books.
+const OSTAT = { unpaid:['NOT PAID', 'soon'], part:['PART PAID', 'soon'], paid:['PAID', 'active'], cancelled:['CANCELLED', 'cancelled'] };
+const oBadge = o => `<span class="badge ${OSTAT[o.status][1]}">${OSTAT[o.status][0]}</span>`;
+const mCust = id => M().cust.get(Number(id));
+// what an order is usually made of; a price left empty is typed in
+const ORDER_ITEMS = [['Ghost Gauge Pro', '7" dash display for Can-Am', 4200], ['Ghost Gauge Standard', '3.2" gauge for Can-Am', ''], ['Ghost Gauge Nano', '0.91" display pod', ''],
+  ['Ghost Belt Sensor', 'Belt temperature sensor', 300], ['Labour', 'Fitting and set-up', 500]];
+let oView = 'owed', mOrderFor = null, oDraft = null;
+const oRow = o => `<tr class="go ${o.status === 'cancelled' ? 'mgone' : ''}" data-href="#morder/${o.id}"><td class="dim">${esc(o.on_date)}</td><td class="mono">${esc(o.no)}</td>
+  <td class="wrap">${esc(mCust(o.customer)?.name || '')}<small class="msub">${esc(o.lines.map(l => (l.qty > 1 ? `${l.qty} × ` : '') + l.desc).join(', '))}</small></td>
+  <td class="r num">${qa(o.total)}</td><td class="r num">${o.paid > 0.005 ? `<span class="plus">${qa(o.paid)}</span>` : '<span class="dim">0.00</span>'}</td>
+  <td class="r num">${o.owed > 0.005 ? `<b style="color:var(--warn)">${qa(o.owed)}</b>` : '<span class="dim">0.00</span>'}</td><td>${oBadge(o)}</td></tr>`;
+const oTable = rows => `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Invoice</th><th>Who and what</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Still owed</th><th></th></tr></thead>
+  <tbody>${rows.map(oRow).join('')}</tbody></table></div>`;
+
+function moneyOwed() {
+  const C = M().customers, O = M().orders, open = O.filter(o => o.owed > 0.005);
+  const owedOf = k => C.filter(c => c.kind === k).reduce((n, c) => n + c.owed, 0), owingOf = k => C.filter(c => c.kind === k && c.owed > 0.005).length;
+  const total = open.reduce((n, o) => n + o.owed, 0), loose = Math.round((mBal('1100') - total) * 100) / 100;
+  const oldest = open.map(o => o.on_date).sort()[0], days = oldest ? Math.round((new Date(today()) - new Date(oldest)) / 864e5) : 0;
+  const rows = oView === 'all' ? O : open;
+  setTimeout(() => document.querySelectorAll('[data-oseg]').forEach(b => b.addEventListener('click', () => { oView = b.dataset.oseg; redraw(); })));
+  const group = (k, title, add, none) => { const list = C.filter(c => c.kind === k).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+    return `<section class="panel"><div class="tools" style="justify-content:space-between"><h2>${title}</h2><a class="btn sm ro-hide" href="#mcust/new-${k}">${add}</a></div>
+      ${list.length ? `<table><thead><tr><th>Name</th>${k === 'company' ? '<th class="r">Discount</th>' : ''}<th class="r">Orders</th><th class="r">Still owed</th></tr></thead><tbody>
+        ${list.map(c => `<tr class="go" data-href="#mcust/${c.id}"><td class="wrap">${esc(c.name)}${c.phone ? `<small class="msub">${esc(c.phone)}</small>` : ''}</td>
+          ${k === 'company' ? `<td class="r num">${c.discount ? `${+c.discount} %` : '<span class="dim">—</span>'}</td>` : ''}
+          <td class="r num">${c.orders.filter(o => o.status !== 'cancelled').length}</td>
+          <td class="r num">${c.owed > 0.005 ? `<b style="color:var(--warn)">${qa(c.owed)}</b>` : '<span class="dim">0.00</span>'}</td></tr>`).join('')}
+      </tbody></table>` : `<p class="empty">${none}</p>`}</section>`; };
+  return `${mHead('owed')}
+  <div class="tiles">
+    <div class="tile"><span>Still owed to us</span><b style="color:${total > 0.005 ? 'var(--warn)' : 'inherit'}">${qa0(total)}</b><i>${open.length ? `${open.length} ${open.length === 1 ? 'order' : 'orders'} not paid in full` : 'every order is paid'}</i></div>
+    <div class="tile"><span>By companies</span><b>${qa0(owedOf('company'))}</b><i>${owingOf('company')} of ${C.filter(c => c.kind === 'company').length} owe</i></div>
+    <div class="tile"><span>By customers</span><b>${qa0(owedOf('person'))}</b><i>${owingOf('person')} of ${C.filter(c => c.kind === 'person').length} owe</i></div>
+    <div class="tile"><span>Longest waiting</span><b>${oldest ? days : '—'}${oldest ? '<small style="font-size:12px;color:var(--dim);margin-left:6px">DAYS</small>' : ''}</b><i>${oldest ? `since ${esc(oldest)}` : 'nothing is waiting'}</i></div>
+  </div>
+  ${Math.abs(loose) > 0.005 ? `<p class="msg bad">${qa(Math.abs(loose))} in “Owed by customers” isn’t tied to an order: an entry was made between accounts by hand. The orders below are right; the account is off by that much.</p>` : ''}
+  <div class="two">${group('company', 'Companies', 'Add a company', 'No companies yet. Add one with the discount you agreed, and its orders start from it.')}
+    ${group('person', 'Customers', 'Add a customer', 'No customers yet.')}</div>
+  <div class="tools" style="justify-content:space-between"><div class="tools"><h2 style="margin:0">Orders</h2>
+      <div class="seg" role="group" aria-label="Which orders">${[['owed', 'Still owed'], ['all', 'All']].map(([v, n]) => `<button type="button" data-oseg="${v}" aria-pressed="${oView === v}">${n}</button>`).join('')}</div></div>
+    <a class="btn gold ro-hide" href="#money/order">New order</a></div>
+  ${rows.length ? oTable(rows) : `<p class="panel empty">${O.length ? 'Nothing is owed: every order is paid.' : 'No orders yet. An order is what a company or a customer bought; what they haven’t paid shows here until they do.'}</p>`}
+  <p class="dim" style="font-size:12.5px;margin:0">An order counts as earned on its day. What isn’t paid yet is in the books as “Owed by customers”, and each payment takes it out.</p>`;
+}
+
+// ---------- one company or customer ----------
+function mcust(arg) {
+  if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
+  const isNew = String(arg).startsWith('new-');
+  const c = isNew ? { id:'', kind:arg === 'new-company' ? 'company' : 'person', name:'', phone:'', cr:'', email:'', discount:0, note:'', orders:[], owed:0, invoiced:0, paid:0 } : mCust(arg);
+  if (!c) return `<p class="panel">No customer ${esc(arg)}. <a href="#money/owed">Still owed</a></p>`;
+  setTimeout(() => {
+    $('#cSave')?.addEventListener('click', async e => {
+      const p = { id:c.id || null, kind:$('#cKind').value, name:$('#cName').value, phone:$('#cPhone').value, cr:$('#cCr').value, email:$('#cEmail').value, discount:$('#cDisc').value || 0, note:$('#cNote').value };
+      e.target.disabled = true;
+      const id = await writeMoney(sb.rpc('money_customer_save', { p }), 'Saved');
+      e.target.disabled = false;
+      if (id) { if (isNew) location.hash = `#mcust/${id}`; else rerender(); }
+    });
+    $('#cOrder')?.addEventListener('click', () => { mOrderFor = c.id; oDraft = null; location.hash = '#money/order'; });
+  });
+  const live = c.orders.filter(o => o.status !== 'cancelled');
+  return `<a class="back" href="#money/owed">← Still owed</a>
+  <h1>${isNew ? (c.kind === 'company' ? 'New company' : 'New customer') : esc(c.name)}</h1>
+  ${isNew ? '' : `<div class="tiles">
+    <div class="tile"><span>Still owes</span><b style="color:${c.owed > 0.005 ? 'var(--warn)' : 'inherit'}">${qa0(c.owed)}</b><i>on ${live.filter(o => o.owed > 0.005).length} of ${live.length} ${live.length === 1 ? 'order' : 'orders'}</i></div>
+    <div class="tile"><span>Ordered</span><b>${qa0(c.invoiced)}</b><i>after discounts</i></div>
+    <div class="tile"><span>Paid</span><b>${qa0(c.paid)}</b><i>${c.invoiced > 0 ? `${Math.round(c.paid / c.invoiced * 100)} % of it` : 'no orders yet'}</i></div>
+    <div class="tile"><span>Agreed discount</span><b>${+c.discount}<small style="font-size:12px;color:var(--dim);margin-left:6px">%</small></b><i>what each new order starts from</i></div>
+  </div>`}
+  <section class="panel"><h2>${c.kind === 'company' ? 'The company' : 'The customer'}</h2>
+    <div class="form">
+      <label>It is<select id="cKind"><option value="company" ${c.kind === 'company' ? 'selected' : ''}>A company</option><option value="person" ${c.kind === 'person' ? 'selected' : ''}>A customer</option></select></label>
+      <label>Name<input id="cName" value="${esc(c.name)}" placeholder="${c.kind === 'company' ? 'Desert Motors' : 'Full name'}"></label>
+      <label>Phone<input id="cPhone" value="${esc(c.phone)}" placeholder="+974"></label>
+      <label>C.R. number<input id="cCr" value="${esc(c.cr)}" placeholder="for a company"></label>
+      <label>Email<input id="cEmail" value="${esc(c.email)}"></label>
+      <label>Agreed discount, %<input id="cDisc" inputmode="decimal" value="${c.discount ? +c.discount : ''}" placeholder="0"></label>
+      <label class="full">Note<textarea id="cNote" placeholder="Who to talk to, what was agreed">${esc(c.note)}</textarea></label>
+    </div>
+    <p class="dim" style="font-size:12.5px;margin:10px 0 0">The agreed discount is taken off every new order for ${c.kind === 'company' ? 'this company' : 'this customer'}, after anything given free. An order can still set its own.</p>
+    <div class="tools ro-hide" style="margin-top:14px"><button class="btn gold" id="cSave" type="button">${isNew ? 'Add' : 'Save'}</button>
+      ${isNew ? '<a class="btn" href="#money/owed">Cancel</a>' : '<button class="btn" id="cOrder" type="button">New order</button>'}
+      ${!isNew && c.by ? `<span class="dim" style="font-size:12.5px;margin-left:auto">Last changed ${when(c.updated_at)} by ${who(c.by)}</span>` : ''}</div>
+  </section>
+  ${isNew ? '' : c.orders.length ? oTable(c.orders) : '<p class="panel empty">No orders yet.</p>'}`;
+}
+
+// ---------- one order ----------
+// The order as the file tools/stationery/make_invoice.sh draws an invoice from (README there, "A real invoice").
+function oInvoiceFile(o, c) {
+  const lines = o.lines.map(l => ({ desc:l.desc, ...(l.note ? { note:l.note + (l.free ? ', free of charge' : '') } : l.free ? { note:'Free of charge' } : {}), ...(l.serial ? { serial:l.serial } : {}), qty:+l.qty, unit:+l.unit }));
+  const discounts = [...o.lines.filter(l => l.free).map(l => ({ label:l.desc.toLowerCase(), amount:l.qty * l.unit })), ...(o.discount ? [{ label:`${+o.discount}%`, percent:+o.discount }] : [])];
+  const inv = { no:o.no, date:o.on_date, customer:{ name:c.name, lines:[c.phone, c.cr ? `C.R. ${c.cr}` : '', 'Doha, Qatar'].filter(Boolean) }, lines, discounts,
+    ...(o.status === 'part' ? { paidAmount:o.paid } : {}), paid:o.status === 'paid', receivedBy:'CEO Mr. Khalid Al-Mohannadi' };
+  return `// Invoice ${o.no}, from its order on the Ghost Electronics page. Put this file in tools/stationery/invoices/, then:\n//   sh tools/stationery/make_invoice.sh ${o.no}\nwindow.INVOICE = ${JSON.stringify(inv, null, 2)};\n`;
+}
+function morder(arg) {
+  if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
+  const o = M().orderById.get(Number(arg));
+  if (!o) return `<p class="panel">No order ${esc(arg)}. <a href="#money/owed">Still owed</a></p>`;
+  const c = mCust(o.customer) || { id:'', name:'', kind:'person', phone:'', cr:'' }, cash = mOf('cash');
+  const es = [...o.entries].sort((a, b) => a.on_date.localeCompare(b.on_date) || a.id - b.id);
+  setTimeout(() => {
+    $('#pSave')?.addEventListener('click', async ev => {
+      const amt = parseFloat($('#pAmt').value);
+      if (!(amt > 0)) return toast('Type what was paid', true);
+      const file = $('#pFile')?.files?.[0];
+      if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+      ev.target.disabled = true;
+      const { data:id, error } = await sb.rpc('money_order_pay', { p:{ order:o.id, amount:amt, date:$('#pDate').value, into:$('#pInto').value, note:$('#pNote').value } });
+      if (error) { ev.target.disabled = false; return toast(error.message, true); }
+      let note = 'Payment recorded';
+      if (file) note = (await mUpload(id, file)) ? 'Payment recorded with its slip' : 'Payment recorded, but the slip didn’t upload: add it on the entry’s page';
+      D.money = await loadMoney(); toast(note); rerender();
+    });
+    $('#pAll')?.addEventListener('click', () => { $('#pAmt').value = o.owed.toFixed(2); });
+    $('#oCancel')?.addEventListener('click', async () => {
+      const why = prompt(`Cancel ${o.no}? Its entry is undone with a correction and nothing is owed on it any more. Both stay in the books. Why?`);
+      if (why == null) return;
+      if (await writeMoney(sb.rpc('money_order_cancel', { p_id:o.id, p_why:why }), `${o.no} cancelled`)) rerender();
+    });
+    $('#oFileDl')?.addEventListener('click', () => { const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([oInvoiceFile(o, c)], { type:'text/javascript' })); a.download = `${o.no}.js`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+  });
+  return `<a class="back" href="#money/owed">← Still owed</a>
+  <h1>${esc(o.no)} ${oBadge(o)}</h1>
+  <div class="tiles">
+    <div class="tile"><span>Total</span><b>${qa(o.total)}</b><i>QAR, after discounts</i></div>
+    <div class="tile"><span>Paid</span><b class="${o.paid > 0.005 ? 'plus' : ''}">${qa(o.paid)}</b><i>${o.total > 0 ? `${Math.round(o.paid / o.total * 100)} % of it` : ''}</i></div>
+    <div class="tile"><span>Still owed</span><b style="color:${o.owed > 0.005 ? 'var(--warn)' : 'inherit'}">${qa(o.owed)}</b><i>${o.status === 'cancelled' ? 'cancelled' : o.owed > 0.005 ? 'by ' + esc(c.name) : 'paid in full'}</i></div>
+  </div>
+  <div class="two">
+    <section class="panel"><h2>The order</h2>
+      <dl class="kv" style="margin-bottom:14px"><dt>${c.kind === 'company' ? 'Company' : 'Customer'}</dt><dd><a href="#mcust/${c.id}">${esc(c.name)}</a>${c.phone ? ` <span class="dim">· ${esc(c.phone)}</span>` : ''}</dd>
+        <dt>Date</dt><dd>${esc(o.on_date)}</dd>${o.note ? `<dt>Note</dt><dd style="white-space:pre-wrap">${esc(o.note)}</dd>` : ''}
+        <dt>Recorded</dt><dd>${when(o.created_at)} by ${who(o.by, false)}</dd></dl>
+      <div style="overflow-x:auto"><table><thead><tr><th>What</th><th>Serial</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>
+        ${o.lines.map(l => `<tr><td class="wrap">${esc(l.desc)}${l.free ? ' <span class="badge demo">FREE</span>' : ''}${l.note ? `<small class="msub">${esc(l.note)}</small>` : ''}</td>
+          <td class="mono">${esc(l.serial || '—')}</td><td class="r num">${+l.qty}</td><td class="r num">${qa(l.unit)}</td><td class="r num">${qa(l.qty * l.unit)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <table class="mrep" style="margin-top:8px"><tbody>
+        <tr><td>Subtotal</td><td class="r num">${qa(o.subtotal)}</td></tr>
+        ${o.free ? `<tr><td class="ind">Given free</td><td class="r num">−${qa(o.free)}</td></tr>` : ''}
+        ${o.discount ? `<tr><td class="ind">Discount, ${+o.discount} %</td><td class="r num">−${qa(o.discounted)}</td></tr>` : ''}
+        <tr class="mtot"><td>Total</td><td class="r num">${qa(o.total)}</td></tr>
+      </tbody></table>
+      <div class="tools" style="margin-top:14px"><button class="btn" id="oFileDl" type="button">Download the invoice’s file</button>
+        ${o.status === 'unpaid' && canEdit('money') ? '<button class="btn danger ro-hide" id="oCancel" type="button">Cancel the order</button>' : ''}</div>
+      ${o.status === 'part' ? '<p class="dim" style="font-size:12.5px;margin:10px 0 0">To cancel an order that has money in, undo its payments first: open each one below.</p>' : ''}
+    </section>
+    <section class="panel"><h2>Payments</h2>
+      <div style="overflow-x:auto"><table><tbody>${es.map(e => `<tr class="go ${mLive(e) ? '' : 'mgone'}" data-href="#mentry/${e.id}"><td class="dim">${esc(e.on_date)}</td>
+        <td class="wrap" style="min-width:140px">${e.kind === 'correction' ? 'Correction' : e.kind === 'sale' ? 'The order, nothing paid' : e.lines.some(l => mAcct(l.account).kind === 'income') ? 'Paid with the order' : 'Payment'}${e.undone ? ' <span class="badge cancelled">UNDONE</span>' : ''}
+          <small class="msub">${[mWho(e).text, esc(e.note)].filter(Boolean).join(' · ')}</small></td><td class="r num">${mAmountCell(e)}</td></tr>`).join('')}</tbody></table></div>
+      ${o.owed > 0.005 ? `<div class="ro-hide" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><h2>Record a payment</h2>
+        <div class="form"><label>Amount, QAR<input id="pAmt" inputmode="decimal" class="num" style="font-size:17px" placeholder="${qa(o.owed)}"></label>
+          <label>Date<input type="date" id="pDate" value="${today()}" max="${today()}"></label>
+          <label>Into<select id="pInto">${cash.map(a => `<option value="${a.code}">${esc(a.name)}</option>`).join('')}</select></label>
+          <label>Payment slip<input type="file" id="pFile" accept="image/*,application/pdf"></label>
+          <label class="full">Note<input id="pNote" placeholder="Fawran, cash, a transfer"></label></div>
+        <div class="tools" style="margin-top:12px"><button class="btn gold" id="pSave" type="button">Record the payment</button><button class="btn" id="pAll" type="button">All ${qa(o.owed)}</button></div></div>`
+        : `<p class="dim" style="font-size:12.5px;margin:12px 0 0">${o.status === 'cancelled' ? 'Cancelled: nothing is owed.' : 'Paid in full.'}</p>`}
+    </section>
+  </div>`;
+}
+
+// ---------- a new order ----------
+function moneyOrderForm() {
+  const C = M().customers, cash = mOf('cash');
+  if (mOrderFor) { oDraft = null; }
+  if (!oDraft) oDraft = { cust:mOrderFor ? String(mOrderFor) : '', lines:[], disc:mOrderFor && mCust(mOrderFor)?.discount ? String(+mCust(mOrderFor).discount) : '', paid:'', note:'', name:'', phone:'', cr:'', agreed:'' };
+  mOrderFor = null;
+  const d = oDraft;
+  setTimeout(oBind);
+  const opts = k => C.filter(c => c.kind === k).sort((a, b) => a.name.localeCompare(b.name))
+    .map(c => `<option value="${c.id}" ${d.cust === String(c.id) ? 'selected' : ''}>${esc(c.name)}${c.discount ? ` · ${+c.discount} % agreed` : ''}</option>`).join('');
+  return `<a class="back" href="#money/owed">← Still owed</a><h1>New order</h1>
+  <div class="mform"><form class="panel grid" style="gap:18px" id="oForm" onsubmit="return false">
+    <div class="form"><label class="full">Who is it for<select id="oCust"><option value="">Pick a company or a customer</option>
+      <optgroup label="Companies">${opts('company')}<option value="new-company" ${d.cust === 'new-company' ? 'selected' : ''}>+ A new company</option></optgroup>
+      <optgroup label="Customers">${opts('person')}<option value="new-person" ${d.cust === 'new-person' ? 'selected' : ''}>+ A new customer</option></optgroup></select></label></div>
+    <div class="form" id="oNew" hidden><label>Name<input id="oName" value="${esc(d.name)}"></label><label>Phone<input id="oPhone" placeholder="+974" value="${esc(d.phone)}"></label>
+      <label id="oCrL">C.R. number<input id="oCr" value="${esc(d.cr)}"></label><label>Agreed discount, %<input id="oAgreed" inputmode="decimal" placeholder="0" value="${esc(d.agreed)}"></label></div>
+    <fieldset class="mfs"><legend>What they are buying</legend>
+      <div class="tools" style="margin-bottom:10px">${ORDER_ITEMS.map((it, k) => `<button type="button" class="btn sm" data-oadd="${k}">+ ${esc(it[0])}</button>`).join('')}<button type="button" class="btn sm" data-oadd="x">+ Something else</button></div>
+      <div id="oLines"></div></fieldset>
+    <fieldset class="mfs"><legend>Their discount</legend>
+      <div class="form"><label>Discount on this order, %<input id="oDisc" inputmode="decimal" placeholder="0" value="${esc(d.disc)}" class="num" style="font-size:17px"></label>
+        <p class="dim" id="oDiscHint" style="font-size:12.5px;margin:0;grid-column:span 2;align-self:center"></p></div></fieldset>
+    <div class="form"><label>Date<input type="date" id="oDate" value="${today()}" max="${today()}"></label>
+      <label>Paid now, QAR<input id="oPaid" inputmode="decimal" placeholder="0.00" class="num" value="${esc(d.paid)}"></label>
+      <label>Into<select id="oInto">${cash.map(a => `<option value="${a.code}">${esc(a.name)}</option>`).join('')}</select></label>
+      <label>Payment slip<input type="file" id="oFile" accept="image/*,application/pdf"></label>
+      <label class="full">Note<textarea id="oNote" placeholder="Paid by Fawran; the rest on delivery">${esc(d.note)}</textarea></label></div>
+    <div class="tools" style="border-top:1px solid var(--line);padding-top:14px"><button class="btn gold" id="oSave" type="button">Save the order</button>
+      <button class="btn" id="oFull" type="button">Paid in full</button><button class="btn" id="oNone" type="button">Nothing paid yet</button><a class="btn" href="#money/owed">Cancel</a>
+      <span class="dim" style="font-size:12.5px;margin-left:auto">Once saved it can’t be changed. A wrong order is cancelled and made again.</span></div></form>
+    <aside class="grid" style="gap:18px;align-content:start"><section class="panel"><h2>What this records</h2><div id="oRec"></div></section>
+      <details class="panel"><summary class="h2s">For the accountant</summary><div id="oJournal" style="margin-top:10px"></div></details></aside></div>`;
+}
+function oBind() {
+  const d = oDraft; if (!d || !$('#oForm')) return;
+  const v = s => $(s)?.value ?? '', r2 = x => Math.round(x * 100) / 100, n = x => parseFloat(x) || 0;
+  const amt = l => r2(n(l.qty) * n(l.unit));
+  function totals() {
+    const sub = r2(d.lines.reduce((s, l) => s + amt(l), 0)), free = r2(d.lines.filter(l => l.free).reduce((s, l) => s + amt(l), 0));
+    const pct = Math.min(100, Math.max(0, n(v('#oDisc')))), off = r2((sub - free) * pct / 100), total = r2(sub - free - off);
+    const paid = Math.min(total, Math.max(0, r2(n(v('#oPaid')))));
+    return { sub, free, pct, off, total, paid, owed:r2(total - paid) };
+  }
+  function drawLines() {
+    $('#oLines').innerHTML = d.lines.length ? `<div class="tablewrap"><table class="oln"><thead><tr><th>What</th><th>Serial</th><th class="r">Qty</th><th class="r">Price, QAR</th><th>Free</th><th class="r">Amount</th><th></th></tr></thead><tbody>
+      ${d.lines.map((l, k) => `<tr><td><input data-ol="${k}" data-f="desc" value="${esc(l.desc)}" placeholder="What it is" aria-label="What">${l.note ? `<small>${esc(l.note)}</small>` : ''}</td>
+        <td class="s"><input data-ol="${k}" data-f="serial" value="${esc(l.serial)}" placeholder="GE-P-000007" aria-label="Serial" class="mono"></td>
+        <td class="q"><input data-ol="${k}" data-f="qty" value="${esc(l.qty)}" inputmode="numeric" aria-label="Quantity" style="text-align:right"></td>
+        <td class="p"><input data-ol="${k}" data-f="unit" value="${esc(l.unit)}" inputmode="decimal" placeholder="0.00" aria-label="Price" style="text-align:right"></td>
+        <td><input type="checkbox" data-ol="${k}" data-f="free" ${l.free ? 'checked' : ''} aria-label="Given free"></td>
+        <td class="r num" id="oAmt${k}"></td><td><button type="button" class="btn sm" data-orm="${k}" aria-label="Remove this line">×</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="empty" style="border:1px dashed var(--line2);border-radius:12px">Nothing yet. Pick what they are buying above.</p>';
+    document.querySelectorAll('[data-ol]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+      d.lines[+el.dataset.ol][el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; sync(); }));
+    document.querySelectorAll('[data-orm]').forEach(b => b.addEventListener('click', () => { d.lines.splice(+b.dataset.orm, 1); drawLines(); }));
+    sync();
+  }
+  function sync() {
+    const cust = v('#oCust'), isNew = cust.startsWith('new-'), c = isNew || !cust ? null : mCust(cust), t = totals();
+    $('#oNew').hidden = !isNew; $('#oCrL').hidden = cust !== 'new-company';
+    Object.assign(d, { cust, disc:v('#oDisc'), paid:v('#oPaid'), note:v('#oNote'), name:v('#oName'), phone:v('#oPhone'), cr:v('#oCr'), agreed:v('#oAgreed') });
+    const agreed = c ? +c.discount : isNew ? n(d.agreed) : 0, name = c ? c.name : isNew ? d.name || 'them' : '';
+    $('#oDiscHint').textContent = !cust ? 'A company’s agreed discount is filled in when you pick it.'
+      : agreed ? (t.pct === agreed ? `The discount agreed with ${name}.` : `${agreed} % is agreed with ${name}. This order uses ${t.pct} %.`) : `No discount is agreed with ${name}. Type one for this order if they get one.`;
+    d.lines.forEach((l, k) => { const el = $(`#oAmt${k}`); if (el) el.innerHTML = l.free ? `<span class="dim" style="text-decoration:line-through">${qa(amt(l))}</span>` : qa(amt(l)); });
+    const row = (a, b, cls = '') => `<div class="mline" ${cls}><span>${a}</span><b class="num">${b}</b></div>`;
+    $('#oRec').innerHTML = !d.lines.length ? '<p class="dim" style="margin:0">Add what they are buying.</p>'
+      : row('Subtotal', qa(t.sub), 'style="border-top:0;padding-top:0"') + (t.free ? row('Given free', `−${qa(t.free)}`) : '') + (t.off ? row(`Discount, ${t.pct} %`, `−${qa(t.off)}`) : '')
+        + row('<b>Total</b>', qa(t.total)) + row('Paid now', t.paid ? `<span class="plus">+${qa(t.paid)}</span>` : '0.00')
+        + row('<b>Still owed</b>', t.owed > 0.005 ? `<span style="color:var(--warn)">${qa(t.owed)}</span>` : '0.00')
+        + `<p class="dim" style="font-size:12.5px;margin:10px 0 0">${t.owed > 0.005 ? `${qa(t.owed)} stays on Still owed until ${name && name !== 'them' ? name + ' pays' : 'they pay'} it.` : t.total > 0 ? 'Paid in full: nothing will be owed.' : ''}</p>`;
+    const js = [[t.paid ? v('#oInto') : '', t.paid], ['1100', t.owed], ['4000', -t.total]].filter(([a, x]) => a && Math.abs(x) > 0.005);
+    $('#oJournal').innerHTML = t.total > 0 ? `<table><thead><tr><th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
+      ${js.map(([a, x]) => `<tr><td>${a} ${esc(mAcct(a).name)}</td><td class="r num">${x > 0 ? qa(x) : ''}</td><td class="r num">${x < 0 ? qa(-x) : ''}</td></tr>`).join('')}</tbody></table>
+      <p class="dim" style="font-size:12px;margin:8px 0 0">The order is earned on its day; what isn’t paid is owed by the customer.</p>` : '';
+  }
+  document.querySelectorAll('[data-oadd]').forEach(b => b.addEventListener('click', () => { const it = ORDER_ITEMS[b.dataset.oadd];
+    d.lines.push(it ? { desc:it[0], note:it[1], serial:'', qty:'1', unit:it[2] === '' ? '' : String(it[2]), free:false } : { desc:'', note:'', serial:'', qty:'1', unit:'', free:false });
+    drawLines(); if (!it) document.querySelector(`[data-ol="${d.lines.length - 1}"][data-f="desc"]`)?.focus(); }));
+  $('#oCust').addEventListener('change', () => { const c = mCust(v('#oCust')); $('#oDisc').value = c && c.discount ? String(+c.discount) : v('#oCust').startsWith('new-') ? v('#oAgreed') : ''; sync(); });
+  $('#oAgreed').addEventListener('input', () => { $('#oDisc').value = v('#oAgreed'); sync(); });
+  $('#oForm').addEventListener('input', sync); $('#oForm').addEventListener('change', sync);
+  $('#oFull').addEventListener('click', () => { $('#oPaid').value = totals().total.toFixed(2); sync(); });
+  $('#oNone').addEventListener('click', () => { $('#oPaid').value = ''; sync(); });
+  $('#oSave').addEventListener('click', async ev => {
+    let cid = v('#oCust'); const t = totals();
+    if (!cid) return toast('Pick who the order is for', true);
+    if (!d.lines.length) return toast('Add what they are buying', true);
+    if (d.lines.some(l => !String(l.desc).trim())) return toast('Every line needs to say what it is', true);
+    if (d.lines.some(l => String(l.unit).trim() === '')) return toast('Give every line its price', true);
+    if (t.total <= 0) return toast('The order comes to nothing', true);
+    const file = $('#oFile')?.files?.[0];
+    if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+    ev.target.disabled = true;
+    if (cid.startsWith('new-')) {
+      const { data, error } = await sb.rpc('money_customer_save', { p:{ kind:cid.slice(4), name:d.name, phone:d.phone, cr:cid === 'new-company' ? d.cr : '', discount:d.agreed || 0 } });
+      if (error) { ev.target.disabled = false; return toast(error.message, true); }
+      cid = String(data); d.cust = cid;
+    }
+    const p = { customer:cid, date:v('#oDate'), discount:String(t.pct), paid:t.paid, into:v('#oInto'), note:d.note,
+      lines:d.lines.map(l => ({ desc:l.desc, note:l.note, serial:l.serial, qty:l.qty || 1, unit:l.unit, free:!!l.free })) };
+    const { data:id, error } = await sb.rpc('money_order', { p });
+    D.money = await loadMoney();
+    if (error) { toast(error.message, true); return rerender(); }
+    let note = 'Order saved';
+    const first = M()?.orderById.get(Number(id))?.entries[0];
+    if (file && first) { note = (await mUpload(first.id, file)) ? 'Order saved with its slip' : 'Order saved, but the slip didn’t upload: add it on the entry’s page'; D.money = await loadMoney(); }
+    oDraft = null; toast(note); location.hash = `#morder/${id}`;
+  });
+  drawLines();
+}
+
 // ---------- one entry ----------
 function mentry(arg) {
   if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
@@ -2987,7 +3299,8 @@ function mentry(arg) {
         <dt>Category</dt><dd>${esc(mCategory(e))}</dd>
         ${w.text ? `<dt>Money</dt><dd>${w.text}${w.sub ? ` · ${w.sub}` : ''}</dd>` : ''}
         ${e.inv_order ? `<dt>Inventory</dt><dd><a href="#inventory/orders">Order ${e.inv_order}</a></dd>` : ''}
-        ${e.ref ? `<dt>Reference</dt><dd class="mono">${esc(e.ref)}</dd>` : ''}
+        ${e.order ? `<dt>Order</dt><dd><a href="#morder/${e.order.id}" class="mono">${esc(e.order.no)}</a> · ${esc(mCust(e.order.customer)?.name || '')}</dd>`
+          : e.ref ? `<dt>Reference</dt><dd class="mono">${esc(e.ref)}</dd>` : ''}
         ${e.note && !o ? `<dt>Note</dt><dd style="white-space:pre-wrap">${esc(e.note)}</dd>` : ''}
         ${o ? `<dt>Why</dt><dd>${esc(e.note)}</dd>` : ''}
         <dt>Recorded</dt><dd>${when(e.created_at)} by ${who(e.by, false)}</dd>
@@ -3096,7 +3409,7 @@ function moneyReports() {
     if (!other) return;            // between two cash accounts
     let k = mAcct(other.account).kind;
     if (k === 'loan') k = other.amount < 0 ? 'loan_in' : 'loan_out';
-    if (k === 'deferred') k = 'income'; if (k === 'cogs') k = 'expense'; if (!FLOW.some(f => f[0] === k)) k = 'other';
+    if (k === 'deferred' || k === 'receivable') k = 'income'; if (k === 'cogs') k = 'expense'; if (!FLOW.some(f => f[0] === k)) k = 'other';
     // a correction lands on the same line as what it undoes
     if (e.kind === 'correction' && k === 'loan_out') k = 'loan_in'; else if (e.kind === 'correction' && k === 'loan_in') k = 'loan_out';
     flow[k] = (flow[k] || 0) + e.cash;

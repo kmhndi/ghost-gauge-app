@@ -349,67 +349,95 @@ table.mrep tr.mhead td { color: var(--dim); font: 700 10.5px/1 var(--readout); l
 table.mrep tr.msum td { font-weight: 600; border-top: 1px solid var(--line2); }
 table.mrep tr.mtot td { font: 800 14px/1.3 var(--readout); border-top: 2px solid var(--line2); border-bottom: 0; padding-top: 12px; }
 .mloss { color: var(--warn); }
-/* the Reports page on paper: Ghost Electronics' letterhead, the three statements with no cards round them, a closing
-   line. Printed from WebKit too (Orion, Safari), which splits a grid's cells across pages: so plain blocks, and the
-   balance sheet and cash as two inline-blocks, which no browser breaks. */
-.mph, .mpf, .mrule, .mponly { display: none; }
+/* Reports: the summary and the lists under the three statements, on screen */
+.msum8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.msum8 > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.msum8 span { display: block; font: 700 10px/1.5 var(--readout); letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
+.msum8 b { font: 800 17px/1.4 var(--readout); white-space: nowrap; }
+@media (max-width: 760px) { .msum8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .msum8 b { font-size: 14px; } }
+.mscroll { overflow-x: auto; }
+.mwide { min-width: 680px; }
+.mlr { display: flex; border-bottom: 1px solid #1c2026; font-size: 13px; }
+.mlr > span { flex: none; box-sizing: border-box; padding: 7px 10px; min-width: 0; overflow-wrap: break-word; }
+.mlr > span.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mlr > span.d, .mlr .nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mlr small, table.mlist td small { display: block; color: var(--dim); font-size: 11.5px; }
+.mlr.mlh { border-bottom-color: var(--line); }
+.mlr.mlh > span { color: var(--dim); font-weight: 600; font-size: 11.5px; letter-spacing: .4px; }
+.mlr.mhd { border-bottom: 0; }
+.mlr.mhd > span { color: var(--dim); font: 700 10.5px/1 var(--readout); letter-spacing: 2px; padding-top: 16px; }
+.mlr.msm { border-top: 1px solid var(--line2); margin-top: -1px; }
+.mlr.msm > span { font-weight: 600; }
+table.mlist td.w { white-space: normal; }
+.mnotes { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+.mgap { height: 14px; }
+/* The same report on paper. paperPrint() lays it out into A4 sheets itself (#paper, one .ppage a sheet), each with the
+   company's head and a foot with its page number: WebKit, which the owner prints from (Orion), has no page margin boxes or
+   page counters, prints a fixed element once, and splits a grid's cells and a table's rows across pages. So nothing here
+   is left to the browser to break: a sheet is a fixed box, and a row is a line of inline-blocks. The sheet is the page
+   inside @page's 10 mm margins, a millimetre short. */
+#paper { position: absolute; left: -9999px; top: 0; width: 190mm; visibility: hidden; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
+#paper, #paper * { color: #000 !important; background: transparent !important; border-color: #bbb !important; }
+#paper .ppage { position: relative; width: 190mm; height: 276mm; overflow: hidden; break-after: page; page-break-after: always; }
+#paper .ppage:last-child { break-after: auto; page-break-after: auto; }
+#paper .noprint, #paper .ro-hide { display: none !important; }
+#paper td.r, #paper th.r { text-align: right; }
+#paper .num { font-variant-numeric: tabular-nums; }
+#paper .mph { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; padding: 1mm 0 4mm; }
+#paper .mph svg { height: 17mm; width: auto; flex: none; }
+#paper .mph div { text-align: right; font-size: 9pt; line-height: 1.5; }
+#paper .mph b { display: block; font: 700 12.5pt/1.3 var(--readout); letter-spacing: 3px; }
+#paper .mrule { display: block; width: 100%; height: 3mm; margin: 0 0 6mm; }
+#paper .mphn { display: flex; align-items: center; justify-content: space-between; padding: 0 0 2.5mm; margin: 0 0 6mm; border-bottom: 1.2pt solid #111417 !important; }
+#paper .mphn svg { height: 9mm; width: auto; flex: none; }
+#paper .mphn span { font: 700 7.5pt/1.4 var(--readout); letter-spacing: 2.5px; text-align: right; }
+#paper .pfoot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 6mm; border-top: 1.2pt solid #111417 !important; padding-top: 2mm; font-size: 7.5pt; line-height: 1.4; }
+#paper .pfoot b { font: 700 7.5pt/1.4 var(--readout); letter-spacing: 2px; }
+#paper .pfoot span:last-child { white-space: nowrap; font: 700 7.5pt/1.4 var(--readout); letter-spacing: 1.5px; }
+#paper .patom { display: flow-root; }
+#paper .patom.pfirst { margin-top: 7mm; }
+#paper .pbody > .patom:first-child { margin-top: 0; }
+#paper .panel { border: 0; border-radius: 0; padding: 0; margin: 0; }
+#paper h2, #paper .panel > .tools:first-child { border-bottom: 1.2pt solid #111417 !important; padding-bottom: 2mm; margin: 0 0 2.5mm; }
+#paper h2 { font-size: 9.5pt; letter-spacing: 3px; }
+#paper .panel > .tools:first-child h2 { border: 0 !important; margin: 0; padding: 0; }
+#paper .mlead { font-size: 8.5pt; margin: 0 0 2mm; }
+#paper .mscroll { overflow: visible; }
+#paper .mwide { min-width: 0; }
+#paper .mgap { height: 3mm; }
+#paper .two { display: block; font-size: 0; }
+#paper .two > .panel { display: inline-block; vertical-align: top; width: calc(50% - 4mm); font-size: 14px; }
+#paper .two > .panel + .panel { margin-left: 8mm; }
+#paper table.mrep { font-size: 9.5pt; }
+#paper table.mrep th { position: static; padding: 4px 6px; font-size: 8.5pt; border-bottom-color: #111417 !important; }
+#paper table.mrep td { padding: 4px 6px; }
+#paper table.mrep td.ind { padding-left: 16px; }
+#paper table.mrep td:first-child { white-space: normal; }
+#paper table.mrep tr.mhead td { font-size: 7.5pt; padding-top: 10px; }
+#paper table.mrep tr.msum td { border-top-color: #111417 !important; }
+#paper table.mrep tr.mtot td { font-size: 10.5pt; padding-top: 7px; border-top-color: #111417 !important; }
+#paper .msum8 { display: block; font-size: 0; border-top: 1.2pt solid #111417 !important; border-bottom: 1.2pt solid #111417 !important; }
+#paper .msum8 > div { display: inline-block; width: 25%; padding: 2.2mm 0 2mm; border: 0; border-radius: 0; font-size: 8pt; vertical-align: top; }
+#paper .msum8 span { font: 700 6.5pt/1.5 var(--readout); letter-spacing: 1.5px; }
+#paper .msum8 b { font: 800 11.5pt/1.4 var(--readout); }
+#paper table.mlist { font-size: 8.5pt; }
+#paper table.mlist td { padding: 3.5px 6px; }
+#paper table.mlist td:first-child { white-space: nowrap; }
+#paper table.mlist td.w { white-space: normal; }
+#paper table.mlist td small, #paper .mlr small { display: block; font-size: 7.5pt; }
+#paper .mlr { display: block; font-size: 0; border-bottom: 1px solid #bbb; }
+#paper .mlr > span { display: inline-block; vertical-align: top; box-sizing: border-box; padding: 3.5px 4px; font-size: 8.5pt; line-height: 1.45; overflow-wrap: break-word; }
+#paper .mlr.mlh { border-bottom: 1.2pt solid #111417 !important; }
+#paper .mlr.mlh > span { font-weight: 600; font-size: 8pt; letter-spacing: .4px; }
+#paper .mlr.mhd { border-bottom: 0; }
+#paper .mlr.mhd > span { font: 700 7.5pt/1.3 var(--readout); letter-spacing: 2px; padding-top: 10px; }
+#paper .mlr.msm { border-top: 1px solid #111417 !important; margin-top: -1px; }
+#paper .mnotes { padding-left: 4.5mm; font-size: 8.5pt; line-height: 1.55; }
+#paper .mnotes li { margin-bottom: 1mm; }
+#paper .mpf { font-size: 8pt; line-height: 1.6; }
 @media print {
-  body.mprint > *:not(#app) { display: none !important; }
-  body.mprint #app { display: block !important; }
-  body.mprint header.top, body.mprint .noprint, body.mprint .mnav, body.mprint .ro-hide, body.mprint #view > .tools { display: none !important; }
-  body.mprint, body.mprint * { color: #000 !important; background: transparent !important; border-color: #bbb !important; }
-  body.mprint main { display: block; max-width: none; padding: 0; margin: 0; }
-  body.mprint .mph { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; padding: 2mm 0 4mm; }
-  body.mprint .mph svg { height: 17mm; width: auto; flex: none; }
-  body.mprint .mph div { text-align: right; font-size: 9pt; line-height: 1.5; }
-  body.mprint .mph b { display: block; font: 700 12.5pt/1.3 var(--readout); letter-spacing: 3px; }
-  body.mprint .mrule { display: block; width: 100%; height: 3mm; margin: 0 0 7mm; }
-  body.mprint .panel { break-inside: avoid; border: 0; border-radius: 0; padding: 0; margin: 0 0 8mm; }
-  body.mprint .panel > h2, body.mprint .panel > .tools:first-child { border-bottom: 1.2pt solid #111417 !important; padding-bottom: 2mm; margin: 0 0 2.5mm; }
-  body.mprint .panel h2 { font-size: 9.5pt; letter-spacing: 3px; }
-  body.mprint .panel > .tools:first-child h2 { margin: 0; }
-  body.mprint .mlead { font-size: 8.5pt; margin: 0 0 2mm; }
-  body.mprint .two { display: block; break-inside: avoid; font-size: 0; }
-  body.mprint .two > .panel { display: inline-block; vertical-align: top; width: calc(50% - 4mm); font-size: 14px; }
-  body.mprint .two > .panel + .panel { margin-left: 8mm; }
-  body.mprint table.mrep { font-size: 9.5pt; }
-  body.mprint table.mrep th { position: static; padding: 4px 6px; font-size: 8.5pt; border-bottom-color: #111417 !important; }
-  body.mprint table.mrep td { padding: 4px 6px; }
-  body.mprint table.mrep td.ind { padding-left: 16px; }
-  body.mprint table.mrep td:first-child { white-space: normal; }
-  body.mprint table.mrep tr.mhead td { font-size: 7.5pt; padding-top: 10px; }
-  body.mprint table.mrep tr.msum td { border-top-color: #111417 !important; }
-  body.mprint table.mrep tr.mtot td { font-size: 10.5pt; padding-top: 7px; border-top-color: #111417 !important; }
-  body.mprint .mponly { display: block; }
-  body.mprint .msum8 { font-size: 0; margin: 0 0 6mm; border-top: 1.2pt solid #111417 !important; border-bottom: 1.2pt solid #111417 !important; }
-  body.mprint .msum8 > div { display: inline-block; width: 25%; padding: 2.2mm 0 2mm; font-size: 8pt; vertical-align: top; }
-  body.mprint .msum8 span { display: block; font: 700 6.5pt/1.5 var(--readout); letter-spacing: 1.5px; text-transform: uppercase; }
-  body.mprint .msum8 b { font: 800 11.5pt/1.4 var(--readout); }
-  body.mprint .panel.mlong { break-inside: auto; }
-  body.mprint table.mlist { font-size: 8.5pt; }
-  body.mprint table.mlist thead { display: table-header-group; }
-  body.mprint table.mlist tr { break-inside: avoid; }
-  body.mprint table.mlist td { padding: 3.5px 6px; }
-  body.mprint table.mlist td:first-child { white-space: nowrap; }
-  body.mprint table.mlist td.w { white-space: normal; }
-  body.mprint .mlr { font-size: 0; border-bottom: 1px solid #bbb; }
-  body.mprint .mlr > span { display: inline-block; vertical-align: top; box-sizing: border-box; padding: 3.5px 4px; font-size: 8.5pt; line-height: 1.45; overflow-wrap: break-word; }
-  body.mprint .mlr > span.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  body.mprint .mlr > span.d, body.mprint .mlr .nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  body.mprint .mlr small { display: block; font-size: 7.5pt; }
-  body.mprint .mlr.mlh { border-bottom: 1.2pt solid #111417 !important; }
-  body.mprint .mlr.mlh > span { font-weight: 600; font-size: 8pt; letter-spacing: .4px; }
-  body.mprint .mlr.mhd { border-bottom: 0; }
-  body.mprint .mlr.mhd > span { font: 700 7.5pt/1.3 var(--readout); letter-spacing: 2px; padding-top: 10px; }
-  body.mprint .mlr.msm { border-top: 1px solid #111417 !important; margin-top: -1px; }
-  body.mprint .mlr.msm > span { font-weight: 600; }
-  body.mprint .mkeep { break-inside: avoid; }
-  body.mprint .panel h2 { break-after: avoid; page-break-after: avoid; }
-  body.mprint table.mlist td small { display: block; font-size: 7.5pt; }
-  body.mprint .mnotes { margin: 0; padding-left: 4.5mm; font-size: 8.5pt; line-height: 1.55; }
-  body.mprint .mnotes li { margin-bottom: 1mm; }
-  body.mprint .mpf { display: block; break-inside: avoid; margin-top: 7mm; border-top: 1.2pt solid #111417 !important; padding-top: 2.5mm; font-size: 8pt; line-height: 1.6; }
-  body.mprint .mpf b { font: 700 8pt/1.6 var(--readout); letter-spacing: 2px; }
+  body.mprint > *:not(#paper) { display: none !important; }
+  body.mprint > #paper { display: block !important; position: static; visibility: visible; }
 }
 /* labels on A4: 24 a page, 50 × 30 mm, at true size */
 #a4 { display: none; }
@@ -3600,7 +3628,10 @@ function moneyPartners() {
 }
 
 // ---------- reports ----------
-let mYear = '';
+// A year, or one month of it (mMonth, 'YYYY-MM'). The three statements, then what the other Money pages show for the same
+// period: a summary, the partners, what is owed both ways, what Stock is made of, sales, units, their cost, the entries
+// behind each cost line, notes and every transaction. Print lays the same blocks out on A4 sheets (paperPrint).
+let mYear = '', mMonth = '', mPaper = null;
 // The company's lockup for paper: the ghost with a tach in its belly (GhostMark.swift) and the wordmark, which is
 // Chakra Petch Bold as outlines (tools/stationery/stationery.html's `lockup`), so it prints without the font.
 const GHOST_WORD = 'M279.4 138.8V68.2L294.9 51H341.7L356.9 68V84H338.6V75.5L332.3 68.4H304.6L297.7 76V130.9L304.6 138.6H332.6L339.1 131.2V114.9H319V97.5H356.9V138.8L341.4 156H294.9ZM371.7 51H390V95H429.8V51H448.1V156H429.8V112.3H390V156H371.7ZM464.3 138.8V68.2L479.8 51H528.2L543.7 68.2V138.8L528.2 156H479.8ZM518.5 138.6 525.4 130.9V76L518.5 68.4H489.4L482.6 76V130.9L489.4 138.6ZM557.8 139.8V124.8H575.8V133.7L580.3 138.6H608.1L612.7 133.5V116.1L608.3 111.2H572.6L558.1 95V67.2L572.6 51H615.1L629.7 67.2V82.4H611.6V73.4L607.2 68.4H580.5L576.1 73.4V88.8L580.5 93.8H616.2L630.7 110V139.5L615.9 156H572.3ZM663.6 68.2H635.4V51H710V68.2H681.9V156H663.6ZM278 186.6H309.4V193.7H286.5V204.7H307.6V211.7H286.5V222.9H309.4V230H278ZM318 186.6H326.4V222.9H348.1V230H318ZM355.2 186.6H386.5V193.7H363.6V204.7H384.7V211.7H363.6V222.9H386.5V230H355.2ZM394.5 222.9V193.7L401.6 186.6H422.8L429.8 193.6V200.2H421.4V196.7L418.5 193.8H406.1L402.9 197V219.6L406.1 222.8H418.5L421.4 219.9V216.4H429.8V223L422.8 230H401.6ZM447.7 193.7H434.7V186.6H469.1V193.7H456.1V230H447.7ZM510.5 215.6V230H502.1V217.5L498.4 213.4H484.8V230H476.4V186.6H503.6L510.3 193.3V206.4L506 210.7ZM484.8 206.4H499.8L502 204.3V195.8L499.8 193.7H484.8ZM520 222.9V193.7L527.2 186.6H549.5L556.6 193.7V222.9L549.5 230H527.2ZM545 222.8 548.2 219.6V197L545 193.8H531.6L528.5 197V219.6L531.6 222.8ZM566.4 186.6H574L593.3 216.1H593.5V186.6H601.6V230H594L574.7 200.6H574.6V230H566.4ZM612.3 186.6H620.8V230H612.3ZM630.9 222.9V193.7L638 186.6H659.3L666.3 193.6V200.2H657.8V196.7L654.9 193.8H642.5L639.3 197V219.6L642.5 222.8H654.9L657.8 219.9V216.4H666.3V223L659.3 230H638ZM673.6 223.3V217.1H681.9V220.8L684 222.8H696.8L698.9 220.7V213.5L696.9 211.5H680.4L673.7 204.8V193.3L680.4 186.6H700L706.7 193.3V199.6H698.4V195.8L696.4 193.8H684.1L682 195.8V202.2L684.1 204.3H700.5L707.2 211V223.2L700.4 230H680.3Z';
@@ -3615,26 +3646,58 @@ const ghostRule = mm => { let t = '';     // a gauge's tick ruler with the needl
   return `<svg class="mrule" viewBox="0 0 ${mm} 3" preserveAspectRatio="none" aria-hidden="true">${t}<rect x="${(mm * .62).toFixed(2)}" y="0" width=".5" height="3" fill="#ff4b23"/></svg>`; };
 const CO_LINE = 'C.R. 258064 · Doha, State of Qatar · info@ghost.com.qa · ghost.com.qa';
 const longDay = d => `${+d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+
+// A report on A4 sheets, each with the company's head and a foot with its page number. p: { file (the PDF's name), sub
+// (the line under FINANCIAL REPORT), short (beside the mark from page 2 on), atoms:[{ html, first }] }: an atom is never
+// broken, and one that starts a section has a gap above it. Every atom is measured at the sheet's width, the sheets are
+// filled, and only then does the browser print: it has nothing left to break.
+function paperPrint(p) {
+  let paper = $('#paper'); if (!paper) { paper = document.createElement('div'); paper.id = 'paper'; document.body.appendChild(paper); }
+  const head1 = `<div class="mph">${ghostLockup()}<div><b>FINANCIAL REPORT</b>${p.sub}<br>Amounts in Qatari riyals (QAR)</div></div>${ghostRule(190)}`;
+  const headN = `<div class="mphn">${ghostLockup()}<span>FINANCIAL REPORT · ${p.short}</span></div>`;
+  const foot = (n, of, id = '') => `<div class="pfoot" ${id}><span><b>GHOST ELECTRONICS</b> · ${CO_LINE}</span><span>PAGE ${n} OF ${of}</span></div>`;
+  const atom = a => `<div class="patom${a.first ? ' pfirst' : ''}">${a.html}</div>`;
+  paper.innerHTML = `<div id="pMm" style="height:276mm"></div><div id="pH1" style="display:flow-root">${head1}</div><div id="pHN" style="display:flow-root">${headN}</div>
+    ${foot(8, 8, 'id="pF" style="position:static"')}<div class="pbody">${p.atoms.map(atom).join('')}</div>`;
+  const tall = sel => paper.querySelector(sel).getBoundingClientRect().height;
+  const sheet = tall('#pMm'), mm = sheet / 276, gap = 7 * mm, h1 = tall('#pH1'), hN = tall('#pHN'), hF = tall('#pF') + 4 * mm;
+  const hs = [...paper.querySelectorAll('.pbody > .patom')].map(el => el.getBoundingClientRect().height);
+  const pages = [[]]; let used = 0;
+  p.atoms.forEach((a, k) => { const on = pages[pages.length - 1], room = sheet - (pages.length === 1 ? h1 : hN) - hF - 1.5 * mm, need = hs[k] + (a.first && on.length ? gap : 0);
+    if (on.length && used + need > room) { pages.push([a]); used = hs[k]; } else { on.push(a); used += need; } });
+  paper.innerHTML = pages.map((as, k) => `<div class="ppage">${k ? headN : head1}<div class="pbody">${as.map(atom).join('')}</div>${foot(k + 1, pages.length)}</div>`).join('');
+  const was = document.title;      // the title is the PDF's file name
+  document.title = p.file; document.body.classList.add('mprint'); window.print();
+  setTimeout(() => { document.body.classList.remove('mprint'); document.title = was; paper.innerHTML = ''; }, 1000);
+}
+
 function moneyReports() {
-  const years = [...new Set([today().slice(0, 4), ...M().entries.map(e => e.on_date.slice(0, 4))])].sort().reverse();
+  const now = today(), years = [...new Set([now.slice(0, 4), ...M().entries.map(e => e.on_date.slice(0, 4))])].sort().reverse();
   const Y = mYear && years.includes(mYear) ? mYear : years[0];
-  const asOf = Y === today().slice(0, 4) ? today() : `${Y}-12-31`;
+  const L = M().lines.filter(l => l.on_date);
+  // the year's months that have anything in them, and the one chosen ('' is the whole year)
+  const months = []; for (let m = `${Y}-01`; m <= `${Y}-12` && m <= now.slice(0, 7); m = ymAdd(m, 1)) if (L.some(l => l.on_date.startsWith(m))) months.push(m);
+  const Mo = mMonth && months.includes(mMonth) ? mMonth : '';
+  const P = Mo || Y, PN = Mo ? ymName(Mo) : Y, span = Mo ? 'month' : 'year';      // every "in the period" test starts with P
+  const pStart = Mo ? `${Mo}-01` : `${Y}-01-01`, pEnd = Mo ? ymEnd(Mo) : `${Y}-12-31`, asOf = pEnd > now ? now : pEnd;
   const lastYm = asOf.slice(0, 7);
   const yms = []; for (let m = `${Y}-01`; m <= lastYm; m = ymAdd(m, 1)) yms.push(m);
-  const usedYm = yms.filter(m => M().lines.some(l => l.on_date?.startsWith(m)));
-  const cols = usedYm.length ? yms.slice(yms.indexOf(usedYm[0])) : [lastYm];
-  const L = M().lines.filter(l => l.on_date);
+  const cols = Mo ? [Mo] : months.length ? yms.slice(yms.indexOf(months[0])) : [lastYm];
   const sumIn = (code, ym) => L.filter(l => l.account === code && l.on_date.startsWith(ym)).reduce((n, l) => n + l.amount, 0);
-  const pl = type => M().accounts.filter(a => a.type === type && L.some(l => l.account === a.code && l.on_date.startsWith(Y)));
+  const ytd = code => L.filter(l => l.account === code && l.on_date.startsWith(Y) && l.on_date <= asOf).reduce((n, l) => n + l.amount, 0);
+  const pl = type => M().accounts.filter(a => a.type === type && L.some(l => l.account === a.code && l.on_date.startsWith(Y) && l.on_date <= asOf));
   const inc = pl('income'), cost = pl('expense');
   const cogs = cost.filter(a => a.kind === 'cogs'), run = cost.filter(a => a.kind !== 'cogs');
-  const rowOf = (a, sign) => { const v = cols.map(m => sign * sumIn(a.code, m)); return { name:a.name, v, t:v.reduce((n, x) => n + x, 0) }; };
-  const sumRows = rs => cols.map((_, k) => rs.reduce((n, r) => n + r.v[k], 0));
-  const incR = inc.map(a => rowOf(a, -1)), cogsR = cogs.map(a => rowOf(a, 1)), runR = run.map(a => rowOf(a, 1));
-  const incT = sumRows(incR), cogsT = sumRows(cogsR), runT = sumRows(runR), gross = incT.map((x, k) => x - cogsT[k]), net = gross.map((x, k) => x - runT[k]);
   const tot = a => a.reduce((n, x) => n + x, 0);
+  // a row is its columns (v) and the last column (y): the year so far beside a month, the columns' sum for a year
+  const rowOf = (a, sign) => { const v = cols.map(m => sign * sumIn(a.code, m)); return { name:a.name, v, y:Mo ? sign * ytd(a.code) : tot(v) }; };
+  const add = rs => ({ v:cols.map((_, k) => rs.reduce((n, r) => n + r.v[k], 0)), y:rs.reduce((n, r) => n + r.y, 0) });
+  const less = (a, b) => ({ v:a.v.map((x, k) => x - b.v[k]), y:a.y - b.y });
+  const incR = inc.map(a => rowOf(a, -1)), cogsR = cogs.map(a => rowOf(a, 1)), runR = run.map(a => rowOf(a, 1));
+  const incT = add(incR), cogsT = add(cogsR), runT = add(runR), gross = less(incT, cogsT), net = less(gross, runT);
   const nm = v => (Math.abs(v) < 0.005 ? '<span class="dim">0.00</span>' : v < 0 ? `<span class="mloss">−${qa(-v)}</span>` : qa(v));
-  const trow = (name, v, cls = '') => `<tr class="${cls}"><td class="${cls ? '' : 'ind'}">${esc(name)}</td>${v.map(x => `<td class="r num">${nm(x)}</td>`).join('')}<td class="r num">${nm(tot(v))}</td></tr>`;
+  const trow = (name, r, cls = '') => `<tr class="${cls}"><td class="${cls ? '' : 'ind'}">${esc(name)}</td>${r.v.map(x => `<td class="r num">${nm(x)}</td>`).join('')}<td class="r num">${nm(r.y)}</td></tr>`;
+  const zero = { v:cols.map(() => 0), y:0 }, neg = r => ({ v:r.v.map(x => -x), y:-r.y });
   const head = n => `<tr class="mhead"><td colspan="${cols.length + 2}">${n}</td></tr>`;
   // balance sheet on asOf
   const balAt = code => L.filter(l => l.account === code && l.on_date <= asOf).reduce((n, l) => n + l.amount, 0);
@@ -3644,11 +3707,11 @@ function moneyReports() {
   const result = -M().accounts.filter(a => ['income', 'expense'].includes(a.type)).reduce((n, a) => n + balAt(a.code), 0);
   const aT = assets.reduce((n, x) => n + x.v, 0), lT = liab.reduce((n, x) => n + x.v, 0), eT = eq.reduce((n, x) => n + x.v, 0) + result;
   const balanced = Math.abs(aT - lT - eT) < 0.005;
-  // cash in the year, by what the other side of each entry was
-  const start = L.filter(l => mAcct(l.account).kind === 'cash' && l.on_date < `${Y}-01-01`).reduce((n, l) => n + l.amount, 0);
+  // cash in the period, by what the other side of each entry was
+  const start = L.filter(l => mAcct(l.account).kind === 'cash' && l.on_date < pStart).reduce((n, l) => n + l.amount, 0);
   const flow = {}, FLOW = [['capital', 'Partners’ capital in'], ['loan_in', 'Partners’ loans in'], ['income', 'Sales and other income'], ['stock', 'Stock bought'], ['equipment', 'Equipment bought'],
     ['expense', 'Running costs paid'], ['loan_out', 'Partners repaid'], ['drawings', 'Taken out by partners'], ['other', 'Other']];
-  M().entries.filter(e => e.on_date.startsWith(Y) && e.on_date <= asOf && Math.abs(e.cash) > 0.005).forEach(e => {
+  M().entries.filter(e => e.on_date.startsWith(P) && e.on_date <= asOf && Math.abs(e.cash) > 0.005).forEach(e => {
     const other = e.lines.filter(l => mAcct(l.account).kind !== 'cash').sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))[0];
     if (!other) return;            // between two cash accounts
     let k = mAcct(other.account).kind;
@@ -3660,33 +3723,20 @@ function moneyReports() {
     flow[k] = (flow[k] || 0) + e.cash;
   });
   const end = start + Object.values(flow).reduce((n, v) => n + v, 0);
-  const bank = mBankMonths('1000').filter(b => b.ym.startsWith(Y));
+  const bank = mBankMonths('1000').filter(b => b.ym.startsWith(P));
   const wear = mWearDue(), S = M().settings;
-  const more = moneyReportMore({ Y, asOf, balAt, sales:tot(incT), cogs:tot(cogsT), run:tot(runT), net:tot(net), bank,
-    closing:`<div class="mpf"><b>GHOST ELECTRONICS</b> · ${CO_LINE}<br>From the company’s books on ${longDay(today())}. Management figures, not audited.</div>` });
-  setTimeout(() => {
-    $('#rYear')?.addEventListener('change', e => { mYear = e.target.value; redraw(); });
-    $('#rCsv')?.addEventListener('click', () => mCsv(M().entries.filter(e => e.on_date.startsWith(Y)), `ghost-money-${Y}-journal.csv`));
-    $('#rPrint')?.addEventListener('click', () => { const was = document.title;      // the title is the PDF's file name
-      document.title = `Ghost Electronics financial report ${Y}, ${asOf}`; document.body.classList.add('mprint'); window.print();
-      setTimeout(() => { document.body.classList.remove('mprint'); document.title = was; }, 500); });
-    $('#rWear')?.addEventListener('click', async e => { e.target.disabled = true;
-      await writeMoney(sb.rpc('money_journal', { p:{ title:`Equipment wear, ${ymName(wear.ym)}`, amount:wear.amount, debit:'6600', credit:'1510', ref:wear.ref, date:ymEnd(wear.ym) } }), 'Wear recorded'); rerender(); });
-  });
-  return `${mHead('reports')}
-  <div class="tools noprint"><label style="display:flex;align-items:center;gap:8px;color:var(--ink)">Year <select id="rYear">${years.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-    <button class="btn" id="rCsv" type="button">Download for the accountant (CSV)</button><button class="btn" id="rPrint" type="button">Print or save as PDF</button></div>
-  <p class="dim mlead noprint" style="margin:-6px 0 0">On paper the report goes on: a summary, the partners, what is owed both ways, what Stock is made of, sales, units, the costs behind each line, notes and every transaction.</p>
-  <div class="mph">${ghostLockup()}<div><b>FINANCIAL REPORT</b>${Y === today().slice(0, 4) ? `Year ${Y}, up to ${longDay(asOf)}` : `Year ${Y}`}<br>Amounts in Qatari riyals (QAR)</div></div>${ghostRule(186)}${more.summary}
-  <section class="panel"><h2>Profit and loss, ${Y}</h2><p class="dim mlead">What was earned, minus what it cost. Stock and equipment aren’t here until they’re sold or worn out.</p>
-    <div style="overflow-x:auto"><table class="mrep"><thead><tr><th></th>${cols.map(m => `<th class="r">${ymShort(m)}</th>`).join('')}<th class="r">${Y === today().slice(0, 4) ? 'So far' : 'Year'}</th></tr></thead><tbody>
-      ${head('EARNED')}${incR.length ? incR.map(r => trow(r.name, r.v)).join('') : trow('Nothing earned yet', cols.map(() => 0))}
-      ${cogsR.map(r => trow(r.name, r.v.map(x => -x))).join('')}
+  const more = moneyReportMore({ P, PN, span, asOf, balAt, sales:tot(incT.v), cogs:tot(cogsT.v), run:tot(runT.v), net:tot(net.v), bank });
+
+  const lastCol = Mo ? `${Y} to ${ymShort(asOf.slice(0, 7))}` : asOf < pEnd ? 'So far' : 'Year';
+  const plSec = `<section class="panel"><h2>Profit and loss, ${PN}</h2><p class="dim mlead">What was earned, minus what it cost. Stock and equipment aren’t here until they’re sold or worn out.</p>
+    <div class="mscroll"><table class="mrep"><thead><tr><th></th>${cols.map(m => `<th class="r">${ymShort(m)}</th>`).join('')}<th class="r">${lastCol}</th></tr></thead><tbody>
+      ${head('EARNED')}${incR.length ? incR.map(r => trow(r.name, r)).join('') : trow('Nothing earned yet', zero)}
+      ${cogsR.map(r => trow(r.name, neg(r))).join('')}
       ${trow('Gross profit', gross, 'msum')}
-      ${head('RUNNING COSTS')}${runR.map(r => trow(r.name, r.v)).join('') || trow('None', cols.map(() => 0))}
+      ${head('RUNNING COSTS')}${runR.map(r => trow(r.name, r)).join('') || trow('None', zero)}
       ${trow('Running costs', runT, 'msum')}${trow('Profit or loss', net, 'mtot')}
-    </tbody></table></div></section>
-  <div class="two">
+    </tbody></table></div></section>`;
+  const two = `<div class="two">
     <section class="panel"><div class="tools" style="justify-content:space-between"><h2>Balance sheet</h2><span class="badge ${balanced ? 'active' : 'cancelled'}">${balanced ? 'BALANCES' : 'DOESN’T BALANCE'}</span></div>
       <p class="dim mlead">On ${longDay(asOf)}. What the company has always equals what it owes plus what the owners have in it.</p>
       <table class="mrep"><tbody>
@@ -3701,66 +3751,88 @@ function moneyReports() {
       </tbody></table>
       ${wear ? `<div class="prow2 ro-hide" style="margin-top:12px"><span>Equipment wear for ${ymName(wear.ym)}: ${qa(wear.amount)}<small>${qa(mBal('1500'))} of equipment over ${S.wear_months || 36} months</small></span><button class="btn sm" id="rWear" type="button">Record it</button></div>` : ''}
     </section>
-    <section class="panel"><h2>Cash, ${Y}</h2><p class="dim mlead">Profit and cash aren’t the same: buying stock empties the bank but isn’t a loss.</p>
+    <section class="panel"><h2>Cash, ${PN}</h2><p class="dim mlead">Profit and cash aren’t the same: buying stock empties the bank but isn’t a loss.</p>
       <table class="mrep"><tbody>
-        <tr><td>At the start of ${Y}</td><td class="r num">${qa(start)}</td></tr>
+        <tr><td>At the start of ${PN}</td><td class="r num">${qa(start)}</td></tr>
         ${FLOW.filter(([k]) => flow[k]).map(([k, n]) => `<tr><td class="ind">${n}</td><td class="r num">${flow[k] > 0 ? `<span class="plus">+${qa(flow[k])}</span>` : `−${qa(-flow[k])}`}</td></tr>`).join('') || '<tr><td class="ind dim">No cash moved</td><td></td></tr>'}
-        <tr class="mtot"><td>${asOf === today() ? 'Now' : 'At the end'}</td><td class="r num">${qa(end)}</td></tr>
+        <tr class="mtot"><td>${asOf === now ? 'Now' : `At the end of ${PN}`}</td><td class="r num">${qa(end)}</td></tr>
       </tbody></table>
-      ${(() => { const card = M().entries.filter(e => e.on_date.startsWith(Y) && e.kind === 'out' && e.partner).reduce((n, e) => n + (mLive(e) ? e.amount : 0), 0);
+      ${(() => { const card = M().entries.filter(e => e.on_date.startsWith(P) && e.on_date <= asOf && e.kind === 'out' && e.partner).reduce((n, e) => n + (mLive(e) ? e.lines.filter(l => ['loan', 'capital'].includes(mAcct(l.account).kind)).reduce((t, l) => t - l.amount, 0) : 0), 0);
         return card ? `<p class="dim mlead" style="margin:12px 0 0">Another ${qa(card)} was paid on partners’ own cards. It never went through the bank, so it’s on Partners.</p>` : ''; })()}
       ${bank.length ? `<div class="tools" style="margin-top:12px;font-size:12.5px"><span class="dim">Bank matched:</span>${bank.map(b => `<span class="badge ${b.ok ? 'active' : 'soon'}">${ymShort(b.ym).toUpperCase()}</span>`).join('')}</div>` : ''}
     </section>
-  </div>
-  ${more.rest}`;
+  </div>`;
+  const blocks = [more.summary, { html:plSec }, { html:two }, ...more.blocks];
+  // on paper: the same blocks as atoms, then where the figures came from
+  const partial = asOf < pEnd;
+  mPaper = { file:`Ghost Electronics financial report ${P}, ${asOf}`, short:PN.toUpperCase(),
+    sub:Mo ? `${PN}${partial ? `, up to ${longDay(asOf)}` : ''}` : `Year ${Y}${partial ? `, up to ${longDay(asOf)}` : ''}`,
+    atoms:[...blocks.flatMap(b => (b.parts ? b.parts.map((html, k) => ({ html, first:k === 0 })) : [{ html:b.html, first:true }])),
+      { html:`<div class="mpf">From the company’s books on ${longDay(now)}. Management figures, not audited.</div>`, first:true }] };
+  setTimeout(() => {
+    $('#rYear')?.addEventListener('change', e => { mYear = e.target.value; mMonth = ''; redraw(); });
+    $('#rMonth')?.addEventListener('change', e => { mMonth = e.target.value; redraw(); });
+    $('#rCsv')?.addEventListener('click', () => mCsv(M().entries.filter(e => e.on_date.startsWith(P)), `ghost-money-${P}-journal.csv`));
+    $('#rPrint')?.addEventListener('click', () => paperPrint(mPaper));
+    $('#rWear')?.addEventListener('click', async e => { e.target.disabled = true;
+      await writeMoney(sb.rpc('money_journal', { p:{ title:`Equipment wear, ${ymName(wear.ym)}`, amount:wear.amount, debit:'6600', credit:'1510', ref:wear.ref, date:ymEnd(wear.ym) } }), 'Wear recorded'); rerender(); });
+  });
+  const pick = 'display:flex;align-items:center;gap:8px;color:var(--ink)';
+  return `${mHead('reports')}
+  <div class="tools"><label style="${pick}">Year <select id="rYear">${years.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+    <label style="${pick}">Month <select id="rMonth"><option value="">All year</option>${months.map(m => `<option value="${m}" ${m === Mo ? 'selected' : ''}>${MONTHS[+m.slice(5, 7) - 1]}</option>`).join('')}</select></label>
+    <button class="btn" id="rCsv" type="button">Download for the accountant (CSV)</button><button class="btn" id="rPrint" type="button">Print or save as PDF</button></div>
+  ${blocks.map(b => (b.parts ? `<section class="panel"><div class="mscroll"><div class="mwide">${b.parts.join('')}</div></div></section>` : b.html)).join('\n')}`;
 }
 
-// ---------- the report's other pages, on paper only ----------
-// The figures the other Money pages show, for the year printed: a summary, the partners, what is owed both ways, what Stock
-// is made of, sales, units, their cost, the costs behind each line, notes and every transaction. Each list adds up to its
-// account in the books; where an entry it can't name makes a difference, a row of its own says so.
+// The rest of the report: what the other Money pages show, for the period (P: 'YYYY' or 'YYYY-MM'). It answers with blocks:
+// { html } is one piece, { parts } a long list in pieces that paper may put on different sheets (the first holds the
+// heading and the first row; no piece is ever broken). Each list adds up to its account in the books; where an entry it
+// can't name makes a difference, a row of its own says so.
 const ORDER_PRODUCT = { 'Ghost Gauge Pro':'pro', 'Ghost Gauge Standard':'gauge', 'Ghost Gauge Nano':'nano' };
-function moneyReportMore({ Y, asOf, balAt, sales, cogs, run, net, bank, closing }) {
-  const E = M().entries, S = M().settings, upTo = e => e.on_date <= asOf, inY = e => e.on_date.startsWith(Y) && upTo(e), r2 = v => Math.round(v * 100) / 100;
+function moneyReportMore({ P, PN, span, asOf, balAt, sales, cogs, run, net, bank }) {
+  const E = M().entries, S = M().settings, upTo = e => e.on_date <= asOf, inP = e => e.on_date.startsWith(P) && upTo(e), r2 = v => Math.round(v * 100) / 100;
   const kindAt = k => M().accounts.filter(a => a.kind === k).reduce((t, a) => t + balAt(a.code), 0);
   const amt = v => (Math.abs(v) < 0.005 ? '0.00' : v < 0 ? `−${qa(-v)}` : qa(v));
-  const sec = (title, lead, body, cls = '') => `<section class="panel ${cls}"><h2>${title}</h2>${lead ? `<p class="dim mlead">${lead}</p>` : ''}${body}</section>`;
+  const sec = (title, lead, body) => ({ html:`<section class="panel"><h2>${title}</h2>${lead ? `<p class="dim mlead">${lead}</p>` : ''}${body}</section>` });
   // a heading that ends in > is a column of amounts
-  const tbl = (heads, rows, foot = '') => `<table class="mrep mlist"><thead><tr>${heads.map(h => `<th class="${h.endsWith('>') ? 'r' : ''}">${h.replace(/>$/, '')}</th>`).join('')}</tr></thead><tbody>${
-    rows.join('') || `<tr><td colspan="${heads.length}">Nothing</td></tr>`}${foot}</tbody></table>`;
+  const tbl = (heads, rows, foot = '') => `<div class="mscroll"><table class="mrep mlist"><thead><tr>${heads.map(h => `<th class="${h.endsWith('>') ? 'r' : ''}">${h.replace(/>$/, '')}</th>`).join('')}</tr></thead><tbody>${
+    rows.join('') || `<tr><td colspan="${heads.length}">Nothing</td></tr>`}${foot}</tbody></table></div>`;
   const td = (v, cls = '') => `<td class="${cls}">${v}</td>`, num2 = v => td(amt(v), 'r num');
   const row = (cells, cls = '') => `<tr class="${cls}">${cells.join('')}</tr>`;
-  const sumRow = (label, span, vals) => row([`<td colspan="${span}">${label}</td>`, ...vals.map(num2)], 'msum');
+  const sumRow = (label, n, vals) => row([`<td colspan="${n}">${label}</td>`, ...vals.map(num2)], 'msum');
   const byDay = (a, b) => a.on_date.localeCompare(b.on_date) || a.id - b.id;
-  // A long list on paper is rows of inline-blocks, not a table: at the end of a page WebKit breaks a table's row between its
-  // lines, and one line of inline-blocks can't be broken. cols: [heading, width in %, 'r' for amounts].
+  // A long list is rows of spans, not a table: on paper each row is one line of inline-blocks, which no browser breaks
+  // (WebKit breaks a table's row between its lines at the end of a page). cols: [heading, width in %, 'r' amounts | 'd' no wrap].
   const list = cols => { const wide = k => cols.slice(0, k).reduce((t, c) => t + c[1], 0);
     const line = (cells, cls = '') => `<div class="mlr ${cls}">${cells.map((v, k) => `<span class="${cols[k][2] || ''}" style="width:${cols[k][1]}%">${v}</span>`).join('')}</div>`;
     return { line, head:line(cols.map(c => c[0]), 'mlh'), band:t => `<div class="mlr mhd"><span style="width:100%">${t}</span></div>`,
       // a label across the first columns, then amounts in the last ones ('' leaves one empty)
       sum:(label, vals, cls = 'msm') => `<div class="mlr ${cls}"><span style="width:${wide(cols.length - vals.length)}%">${label}</span>${
         vals.map((v, k) => `<span class="r" style="width:${cols[cols.length - vals.length + k][1]}%">${v === '' ? '' : amt(v)}</span>`).join('')}</div>` }; };
-  // the heading stays with the list's first row
-  const longSec = (title, lead, L, rows, foot = '') => `<section class="panel mlong"><div class="mkeep"><h2>${title}</h2>${lead ? `<p class="dim mlead">${lead}</p>` : ''}${L.head}${rows[0] || ''}</div>${rows.slice(1, -2).join('')}<div class="mkeep">${rows.length > 2 ? rows.slice(-2).join('') : rows.slice(1).join('')}${foot}</div></section>`;
+  // the heading stays with the list's first row, and its last two rows with what closes it
+  const longSec = (title, lead, L, rows, foot = '') => { const top = `<h2>${title}</h2>${lead ? `<p class="dim mlead">${lead}</p>` : ''}${L.head}`;
+    if (rows.length < 4) return { parts:[`${top}${rows.join('') || L.sum('Nothing', [])}${foot}`] };
+    return { parts:[`${top}${rows[0]}`, ...rows.slice(1, -2), `${rows.slice(-2).join('')}${foot}`] }; };
   // who paid: mWho, and the bank beside a partner's card when an entry was paid from both
   const paid = e => { const src = e.kind === 'correction' ? M().byId.get(Number(e.corrects)) || e : e, w = mWho(e).text, c = src.lines.find(l => mAcct(l.account).kind === 'cash');
     return src.kind === 'out' && src.partner && c ? `${esc(mAcct(c.account).name)} and ${w}` : w; };
 
-  // 1. the summary
+  // the summary
   const tiles = [['Sales', sales], ['Costs', cogs + run], [net < 0 ? 'Loss' : 'Profit', net], ['Bank and cash', kindAt('cash')],
     ['Stock', kindAt('stock')], ['Owed by customers', kindAt('receivable')], ['Owed to suppliers', -kindAt('payable')], ['Owed to partners', -kindAt('loan')]];
-  const summary = `<div class="mponly msum8">${tiles.map(([k, v]) => `<div><span>${k}</span><b class="num">${amt(v)}</b></div>`).join('')}</div>`;
+  const summary = { html:`<div class="msum8">${tiles.map(([k, v]) => `<div><span>${k}</span><b class="num">${amt(v)}</b></div>`).join('')}</div>` };
 
-  // 2. the partners (not an undone entry or its correction: they'd count as lent and paid back)
+  // the partners (not an undone entry or its correction: they'd count as lent and paid back)
   const liveLines = E.filter(e => mLive(e) && upTo(e)).flatMap(e => e.lines);
   const sumL = (code, f = () => true) => liveLines.filter(l => l.account === code && f(l)).reduce((t, l) => t + l.amount, 0);
-  const P = M().partners.map(p => { const loan = pAcct(p.id, 'loan');
+  const PT = M().partners.map(p => { const loan = pAcct(p.id, 'loan');
     return { p, capital:-sumL(pAcct(p.id, 'capital')), lent:-sumL(loan, l => l.amount < 0), back:sumL(loan, l => l.amount > 0), drawn:sumL(pAcct(p.id, 'drawings')), owed:-balAt(loan) }; });
-  const pT = k => P.reduce((t, x) => t + x[k], 0);
-  const partners = sec('Partners', `On ${longDay(asOf)}. ${S.agreed_on ? `Agreed on ${longDay(S.agreed_on)}${S.capital_each ? `: capital of ${qa(S.capital_each)} each` : ''}${
+  const pT = k => PT.reduce((t, x) => t + x[k], 0);
+  const partners = sec('Partners', `On ${longDay(asOf)}, since the company began. ${S.agreed_on ? `Agreed on ${longDay(S.agreed_on)}${S.capital_each ? `: capital of ${qa(S.capital_each)} each` : ''}${
       S.beyond_capital ? `; what a partner pays past that is ${S.beyond_capital === 'loan' ? 'a loan to the company, paid back' : 'more capital'}` : ''}.` : 'The partners’ agreement isn’t recorded yet.'}`,
     tbl(['Partner', 'Capital put in>', 'Paid for the company>', 'Paid back or refunded>', 'Taken out>', 'Owed to them now>'],
-      P.map(x => row([td(esc(x.p.name)), num2(x.capital), num2(x.lent), num2(x.back), num2(x.drawn), num2(x.owed)])),
+      PT.map(x => row([td(esc(x.p.name)), num2(x.capital), num2(x.lent), num2(x.back), num2(x.drawn), num2(x.owed)])),
       sumRow('Total', 1, [pT('capital'), pT('lent'), pT('back'), pT('drawn'), pT('owed')])));
 
   // what an order's or a bill's entries said by the day of the report
@@ -3773,16 +3845,16 @@ function moneyReportMore({ Y, asOf, balAt, sales, cogs, run, net, bank, closing 
     if (['expense', 'cogs', 'stock', 'equipment'].includes(k)) t.made += a; else if (['cash', 'loan', 'capital'].includes(k)) t.paid -= a; else if (k === 'payable') t.owed -= a; }) }))
     .filter(x => x.made > 0.005 || Math.abs(x.owed) > 0.005).sort((a, b) => byDay(a.b, b.b));
   const days = d => Math.max(0, Math.round((Date.parse(asOf) - Date.parse(d)) / 864e5));
-  const other = (label, span, diff) => (Math.abs(diff) > 0.005 ? row([`<td colspan="${span}" class="w">${label}</td>`, num2(diff)]) : '');
+  const other = (label, n, diff) => (Math.abs(diff) > 0.005 ? row([`<td colspan="${n}" class="w">${label}</td>`, num2(diff)]) : '');
 
-  // 3. owed by customers
+  // owed by customers
   const owing = orders.filter(x => x.owed > 0.005), owingT = owing.reduce((t, x) => t + x.owed, 0), recv = kindAt('receivable');
   const owedBy = sec('Owed by customers', `Invoices not paid in full on ${longDay(asOf)}.`,
     tbl(['Invoice', 'Customer', 'Date', 'Days>', 'Invoice total>', 'Paid>', 'Still owed>'],
       owing.map(x => row([td(esc(x.o.no), 'num'), td(esc(x.c?.name || ''), 'w'), td(esc(x.o.on_date), 'num'), td(days(x.o.on_date), 'r num'), num2(x.made), num2(x.paid), num2(x.owed)])),
       other('Owed, but not on an invoice here', 6, recv - owingT) + sumRow('Total', 6, [recv])));
 
-  // 4. owed to suppliers
+  // owed to suppliers
   const toPay = bills.filter(x => x.owed > 0.005), toPayT = toPay.reduce((t, x) => t + x.owed, 0), pay = -kindAt('payable');
   const owedTo = sec('Owed to suppliers', `Bills not paid in full on ${longDay(asOf)}. What the company owes the partners is under Partners.`,
     tbl(['Supplier', 'For', 'Date', 'Bill>', 'Paid>', 'Still to pay>'],
@@ -3790,7 +3862,7 @@ function moneyReportMore({ Y, asOf, balAt, sales, cogs, run, net, bank, closing 
         td(esc(x.b.on_date), 'num'), num2(x.made), num2(x.paid), num2(x.owed)])),
       other('Owed, but not on a bill here', 5, pay - toPayT) + sumRow('Total', 5, [pay])));
 
-  // 5. what Stock is made of: every purchase still in it, a bill's entries as one line, an undone entry with its correction
+  // what Stock is made of: every purchase still in it, a bill's entries as one line, an undone entry with its correction
   const groups = new Map();
   E.filter(upTo).forEach(e => e.lines.filter(l => mAcct(l.account).kind === 'stock').forEach(l => {
     const src = e.kind === 'correction' ? M().byId.get(Number(e.corrects)) || e : e, key = src.bill ? `b${src.bill.id}` : `e${src.id}`;
@@ -3798,37 +3870,38 @@ function moneyReportMore({ Y, asOf, balAt, sales, cogs, run, net, bank, closing 
     g.v += l.amount; groups.set(key, g); }));
   const stockRows = [...groups.values()].filter(g => Math.abs(g.v) > 0.005).sort(byDay);
   const SL = list([['Date', 12, 'd'], ['What', 48], ['From', 27], ['Cost', 13, 'r']]);
-  const stock = longSec('What Stock is made of', `Everything bought to build or sell that the books still hold on ${longDay(asOf)}, at what it cost. The biggest: ${
-      stockRows.slice().sort((a, b) => b.v - a.v).slice(0, 3).map(g => `${esc(g.what)} (${qa(g.v)})`).join(', ')}.`,
+  const stock = longSec('What Stock is made of', `Everything bought to build or sell that the books still hold on ${longDay(asOf)}, at what it cost${stockRows.length ? `. The biggest: ${
+      stockRows.slice().sort((a, b) => b.v - a.v).slice(0, 3).map(g => `${esc(g.what)} (${qa(g.v)})`).join(', ')}` : ''}.`,
     SL, stockRows.map(g => SL.line([esc(g.on_date), esc(g.what), esc(g.from || ''), amt(g.v)])), SL.sum('Stock', [kindAt('stock')]));
 
-  // 6. sales: the year's invoices
-  const yOrders = orders.filter(x => inY(x.o)), oT = k => yOrders.reduce((t, x) => t + x[k], 0), listT = yOrders.reduce((t, x) => t + x.o.subtotal, 0);
+  // sales: the period's invoices
+  const pOrders = orders.filter(x => inP(x.o)), oT = k => pOrders.reduce((t, x) => t + x[k], 0), listT = pOrders.reduce((t, x) => t + x.o.subtotal, 0);
   const lineText = l => `${+l.qty || 0} × ${esc(l.desc)}${l.serial ? ` <span class="nw">${esc(l.serial)}</span>` : ''}${l.free ? ' (free)' : ''}`;
   const AL = list([['Invoice', 18, 'd'], ['Customer', 16], ['What', 26], ['List price', 10, 'r'], ['Taken off', 10, 'r'], ['Total', 10, 'r'], ['Still owed', 10, 'r']]);
-  const salesSec = longSec(`Sales, ${Y}`, 'Every invoice of the year: its list price, what was taken off it (a discount, or something given free), and what is still owed.', AL,
-    yOrders.map(x => AL.line([`${esc(x.o.no)}<small>${esc(x.o.on_date)}</small>`, esc(x.c?.name || ''), x.o.lines.map(lineText).join('<br>'), amt(x.o.subtotal), amt(x.o.subtotal - x.made), amt(x.made), amt(x.owed)])),
+  const salesSec = longSec(`Sales, ${PN}`, `Every invoice of the ${span}: its list price, what was taken off it (a discount, or something given free), and what is still owed.`, AL,
+    pOrders.map(x => AL.line([`${esc(x.o.no)}<small>${esc(x.o.on_date)}</small>`, esc(x.c?.name || ''), x.o.lines.map(lineText).join('<br>'), amt(x.o.subtotal), amt(x.o.subtotal - x.made), amt(x.made), amt(x.owed)])),
     (Math.abs(sales - oT('made')) > 0.005 ? AL.sum('Earned, but not on an invoice here', [sales - oT('made'), ''], '') : '') + AL.sum('Total', [listT, listT - oT('made'), sales, oT('owed')]));
 
-  // 11. what was sold, and the units behind it: the production log against the serials on invoices
+  // what was sold, and the units behind it: the production log against the serials on invoices
   const sold = new Map();
-  yOrders.forEach(x => x.o.lines.forEach(l => { const g = sold.get(l.desc) || { desc:l.desc, qty:0, list:0, free:0, unit:+l.unit || 0 };
+  pOrders.forEach(x => x.o.lines.forEach(l => { const g = sold.get(l.desc) || { desc:l.desc, qty:0, list:0, free:0, unit:+l.unit || 0 };
     g.qty += +l.qty || 0; g.list += (+l.qty || 0) * (+l.unit || 0); if (l.free) g.free += (+l.qty || 0) * (+l.unit || 0); sold.set(l.desc, g); }));
   const soldRows = [...sold.values()];
-  const U = D.units || [], onInvoice = new Map(); orders.forEach(x => x.o.lines.forEach(l => { if (l.serial) onInvoice.set(l.serial, x.o.no); }));
-  const PN = { gauge:'Ghost Gauge Standard', pro:'Ghost Gauge Pro', nano:'Ghost Gauge Nano' };
+  const U = (D.units || []).filter(u => String(u.finished_at || u.allocated_at || '').slice(0, 10) <= asOf), onInvoice = new Map();
+  orders.forEach(x => x.o.lines.forEach(l => { if (l.serial) onInvoice.set(l.serial, x.o.no); }));
+  const PNAME = { gauge:'Ghost Gauge Standard', pro:'Ghost Gauge Pro', nano:'Ghost Gauge Nano' };
   const prods = [...new Set(U.map(u => u.product))].sort((a, b) => (PRODUCT_ORDER[a] ?? 9) - (PRODUCT_ORDER[b] ?? 9));
-  const unitsSec = sec('Units', 'What the year’s invoices sold, then the production log: every unit flashed and tested, against the serials on invoices. A unit that passed and wasn’t sold may be a bench, demo or owner’s unit.',
+  const unitsSec = sec('Units', `What the ${span}’s invoices sold, then the production log up to ${longDay(asOf)}: every unit flashed and tested, against the serials on invoices. A unit that passed and wasn’t sold may be a bench, demo or owner’s unit.`,
     tbl(['Sold', 'Quantity>', 'List price each>', 'List price in all>', 'Of it given free>'],
       soldRows.map(g => row([td(esc(g.desc), 'w'), td(g.qty, 'r num'), num2(g.unit), num2(g.list), num2(g.free)])))
-    + (U.length ? `<div style="height:3mm"></div>${tbl(['Product', 'Tested>', 'Passed>', 'Sold>', 'Passed, not sold>'],
+    + (U.length ? `<div class="mgap"></div>${tbl(['Product', 'Tested>', 'Passed>', 'Sold>', 'Passed, not sold>'],
       prods.map(p => { const us = U.filter(u => u.product === p), pass = us.filter(u => u.result === 'PASS'), so = us.filter(u => onInvoice.has(u.serial));
-        return row([td(esc(PN[p] || p)), td(us.length, 'r num'), td(pass.length, 'r num'), td(so.length, 'r num'), td(pass.filter(u => !onInvoice.has(u.serial)).length, 'r num')]); }))}
-      ${onInvoice.size ? `<p class="dim mlead" style="margin:2mm 0 0">Sold: ${[...onInvoice].sort().map(([sn, no]) => `${esc(sn)} on ${esc(no)}`).join('; ')}.</p>` : ''}` : ''));
+        return row([td(esc(PNAME[p] || p)), td(us.length, 'r num'), td(pass.length, 'r num'), td(so.length, 'r num'), td(pass.filter(u => !onInvoice.has(u.serial)).length, 'r num')]); }))}
+      ${onInvoice.size ? `<p class="dim mlead" style="margin:10px 0 0">Sold: ${[...onInvoice].sort().map(([sn, no]) => `${esc(sn)} on ${esc(no)}`).join('; ')}.</p>` : ''}` : ''));
 
-  // 10. what the units sold cost: the books' own figure, and the parts on Inventory's build lists
-  let costSec = '';
-  if (D.inv && allowed('costs')) {
+  // what the units sold cost: the books' own figure, and the parts on Inventory's build lists
+  let costSec = null;
+  if (D.inv && allowed('costs') && soldRows.length) {
     const bomFor = desc => D.inv.boms.find(b => (ORDER_PRODUCT[desc] && b.product === ORDER_PRODUCT[desc]) || b.name === desc || (/belt sensor/i.test(desc) && /temperature sensor|belt sensor/i.test(b.name)));
     let unpriced = 0;
     const est = soldRows.map(g => { const b = bomFor(g.desc); if (!b) return null;
@@ -3839,47 +3912,48 @@ function moneyReportMore({ Y, asOf, balAt, sales, cogs, run, net, bank, closing 
       tbl(['Sold', 'Quantity>', 'List price each>', 'Parts each>', 'Parts in all>'],
         est.map(x => row([td(`${esc(x.g.desc)}<small>Build list: ${esc(x.b.name)}</small>`, 'w'), td(x.g.qty, 'r num'), num2(x.g.unit), num2(x.each), num2(x.cost)])),
         sumRow('Parts in what was sold, estimated', 4, [estT]))
-      + `<div style="height:3mm"></div>${tbl(['', 'In the books>', 'With the estimate>'], [
+      + `<div class="mgap"></div>${tbl(['', 'In the books>', 'With the estimate>'], [
         row([td('Sales'), num2(sales), num2(sales)]), row([td('Cost of units sold'), num2(cogs), num2(estT)]),
         row([td('Gross profit'), td(`${amt(sales - cogs)}${pct(sales - cogs)}`, 'r num'), td(`${amt(sales - estT)}${pct(sales - estT)}`, 'r num')], 'msum')])}
-      ${cogs < 0.005 && sales > 0.005 ? '<p class="dim mlead" style="margin:2mm 0 0">No cost of units sold has been entered in the books for the year, so their gross profit is the same as sales.</p>' : ''}`);
+      ${cogs < 0.005 && sales > 0.005 ? `<p class="dim mlead" style="margin:10px 0 0">No cost of units sold has been entered in the books for the ${span}, so their gross profit is the same as sales.</p>` : ''}`);
   }
 
-  // 7. the costs behind each line of the profit and loss
-  const yLive = E.filter(e => inY(e) && mLive(e)).sort(byDay), yAll = E.filter(inY);
+  // the costs behind each line of the profit and loss: an account is one piece, or its rows when it has many
+  const pLive = E.filter(e => inP(e) && mLive(e)).sort(byDay), pAll = E.filter(inP);
   const CL = list([['Date', 12, 'd'], ['What', 42], ['From', 19], ['Paid from', 14], ['Amount', 13, 'r']]);
-  const costBlocks = M().accounts.filter(a => a.type === 'expense').map(a => {
-    const ls = yLive.flatMap(e => e.lines.filter(l => l.account === a.code).map(l => ({ e, l }))), all = yAll.reduce((t, e) => t + e.lines.filter(l => l.account === a.code).reduce((u, l) => u + l.amount, 0), 0);
-    if (!ls.length && Math.abs(all) < 0.005) return '';
-    const shown = ls.reduce((t, x) => t + x.l.amount, 0);
-    return `${CL.band(esc(a.name).toUpperCase())}${ls.map(({ e, l }) => CL.line([esc(e.on_date), `${esc(e.title)}${e.currency !== 'QAR' ? `<small>${esc(e.currency)} ${qa(e.amount_orig)} at ${e.rate}</small>` : ''}`,
-      esc(e.vendor || ''), paid(e), amt(l.amount)])).join('')}${Math.abs(all - shown) > 0.005 ? CL.sum('Entries undone later', [all - shown], '') : ''}${CL.sum(esc(a.name), [all])}`; }).filter(Boolean);
-  const costsSec = `<section class="panel mlong"><div class="mkeep"><h2>Costs, ${Y}</h2><p class="dim mlead">Every entry behind each cost line of the profit and loss.</p>${CL.head}${
-    costBlocks[0] || CL.line(['', 'Nothing', '', '', ''])}</div>${costBlocks.slice(1).map(b => `<div class="mkeep">${b}</div>`).join('')}</section>`;
+  const costParts = M().accounts.filter(a => a.type === 'expense').flatMap(a => {
+    const ls = pLive.flatMap(e => e.lines.filter(l => l.account === a.code).map(l => ({ e, l }))), all = pAll.reduce((t, e) => t + e.lines.filter(l => l.account === a.code).reduce((u, l) => u + l.amount, 0), 0);
+    if (!ls.length && Math.abs(all) < 0.005) return [];
+    const shown = ls.reduce((t, x) => t + x.l.amount, 0), band = CL.band(esc(a.name).toUpperCase());
+    const rows = ls.map(({ e, l }) => CL.line([esc(e.on_date), `${esc(e.title)}${e.currency !== 'QAR' ? `<small>${esc(e.currency)} ${qa(e.amount_orig)} at ${e.rate}</small>` : ''}`, esc(e.vendor || ''), paid(e), amt(l.amount)]));
+    const foot = `${Math.abs(all - shown) > 0.005 ? CL.sum('Entries undone later', [all - shown], '') : ''}${CL.sum(esc(a.name), [all])}`;
+    return rows.length < 9 ? [`${band}${rows.join('')}${foot}`] : [`${band}${rows.slice(0, 2).join('')}`, ...rows.slice(2, -2), `${rows.slice(-2).join('')}${foot}`]; });
+  const costTop = `<h2>Costs, ${PN}</h2><p class="dim mlead">Every entry behind each cost line of the profit and loss.</p>${CL.head}`;
+  const costsSec = { parts:costParts.length ? [`${costTop}${costParts[0]}`, ...costParts.slice(1)] : [`${costTop}${CL.sum('Nothing', [])}`] };
 
-  // 9. notes
-  const need = yLive.filter(e => ['out', 'bill', 'in', 'partner_in'].includes(e.kind)), noRec = need.filter(e => !e.receipt).length;
-  const fx = {}; yLive.filter(e => e.currency !== 'QAR').forEach(e => { const f = fx[e.currency] || (fx[e.currency] = { n:0, lo:e.rate, hi:e.rate }); f.n++; f.lo = Math.min(f.lo, e.rate); f.hi = Math.max(f.hi, e.rate); });
+  // notes
+  const need = pLive.filter(e => ['out', 'bill', 'in', 'partner_in'].includes(e.kind)), noRec = need.filter(e => !e.receipt).length;
+  const fx = {}; pLive.filter(e => e.currency !== 'QAR').forEach(e => { const f = fx[e.currency] || (fx[e.currency] = { n:0, lo:e.rate, hi:e.rate }); f.n++; f.lo = Math.min(f.lo, e.rate); f.hi = Math.max(f.hi, e.rate); });
   const fxOwed = toPay.filter(x => x.b.currency !== 'QAR');
   const notes = [
     'Sales are counted on the day of the invoice and purchases on the day they were made, whether or not the money had moved by then. All amounts are in Qatari riyals.',
     `Stock is kept at what it cost to buy, and equipment at its cost less its wear${balAt('1500') > 0.005 ? ` over ${S.wear_months || 36} months` : ''}. Stock leaves the books only when an entry moves it to Cost of units sold.`,
-    cogs < 0.005 && sales > 0.005 ? `No cost of units sold has been entered for ${Y}, so gross profit is the same as sales.` : '',
+    cogs < 0.005 && sales > 0.005 ? `No cost of units sold has been entered for ${PN}, so gross profit is the same as sales.` : '',
     Object.keys(fx).length ? `Bought in another currency: ${Object.entries(fx).map(([c, f]) => `${f.n} entr${f.n === 1 ? 'y' : 'ies'} in ${esc(c)} at ${f.lo === f.hi ? f.lo : `${f.lo} to ${f.hi}`} riyals`).join(', ')}. Each is kept at the rate it was entered with.` : '',
     ...fxOwed.map(x => `Still to pay in another currency: ${esc(x.b.currency)} ${qa(x.owed / (x.b.rate || 1))} to ${esc(x.b.supplier)}, counted at ${x.b.rate}. Its riyal cost is final when it is paid.`),
-    `Receipts: ${noRec} of the year’s ${need.length} entries that should have a receipt or a slip have none attached.`,
+    need.length ? `Receipts: ${noRec} of the ${span}’s ${need.length} entries that should have a receipt or a slip have none attached.` : '',
     bank.length ? `Bank statements matched against the books: ${bank.filter(b => b.ok).map(b => ymName(b.ym)).join(', ') || 'none'}${bank.some(b => !b.ok) ? `; not matched: ${bank.filter(b => !b.ok).map(b => ymName(b.ym)).join(', ')}` : ''}.` : '',
     'An entry is never changed or deleted: a mistake is undone by a correction, and both stay in the list of transactions.',
     'These are management figures from the company’s own books. They have not been audited.'].filter(Boolean);
   const notesSec = sec('Notes', '', `<ol class="mnotes">${notes.map(x => `<li>${x}</li>`).join('')}</ol>`);
 
-  // 8. every transaction of the year
+  // every transaction of the period
   const TL = list([['No.', 4, 'd'], ['Date', 12, 'd'], ['What', 33], ['Counted as', 15], ['Paid from', 13], ['Amount', 11, 'r'], ['Bank', 12, 'r']]);
-  const txSec = longSec(`Every transaction, ${Y}`, `The ${yAll.length} entries of the year in the order they happened. Bank is what went into or out of the bank or cash: an entry with none there moved no company cash.`, TL,
-    yAll.slice().sort(byDay).map(e => TL.line([e.id, esc(e.on_date), `${esc(e.title)}${e.vendor ? `, ${esc(e.vendor)}` : ''}${e.undone ? ` (undone by ${e.undone.id})` : ''}${e.kind === 'correction' ? ` (undoes ${e.corrects})` : ''}${
-      e.currency !== 'QAR' ? `<small>${esc(e.currency)} ${qa(e.amount_orig)} at ${e.rate}</small>` : ''}`, esc(mCategory(e)), paid(e), qa(e.amount), e.cash > 0.005 ? `+${qa(e.cash)}` : e.cash < -0.005 ? `−${qa(-e.cash)}` : ''])), closing);
+  const txSec = longSec(`Every transaction, ${PN}`, `The ${pAll.length} entr${pAll.length === 1 ? 'y' : 'ies'} of the ${span} in the order they happened. Bank is what went into or out of the bank or cash: an entry with none there moved no company cash.`, TL,
+    pAll.slice().sort(byDay).map(e => TL.line([e.id, esc(e.on_date), `${esc(e.title)}${e.vendor ? `, ${esc(e.vendor)}` : ''}${e.undone ? ` (undone by ${e.undone.id})` : ''}${e.kind === 'correction' ? ` (undoes ${e.corrects})` : ''}${
+      e.currency !== 'QAR' ? `<small>${esc(e.currency)} ${qa(e.amount_orig)} at ${e.rate}</small>` : ''}`, esc(mCategory(e)), paid(e), qa(e.amount), e.cash > 0.005 ? `+${qa(e.cash)}` : e.cash < -0.005 ? `−${qa(-e.cash)}` : ''])));
 
-  return { summary, rest:`<div class="mponly">${partners}${owedBy}${owedTo}${stock}${salesSec}${unitsSec}${costSec}${costsSec}${notesSec}${txSec}</div>` };
+  return { summary, blocks:[partners, owedBy, owedTo, stock, salesSec, unitsSec, costSec, costsSec, notesSec, txSec].filter(Boolean) };
 }
 
 // ---------- receipts and the bank ----------

@@ -80,6 +80,7 @@ h2 { font-size: clamp(22px, 3.6vw, 36px); line-height: 1.1; letter-spacing: .04e
 .dealer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 22px; border: 1px solid var(--edge); border-radius: var(--r-panel); background: var(--tile); }
 .dealer .who { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .dealer .logo { flex: none; width: clamp(64px, 9vw, 88px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: #fff; }
+.dealer .logo.wide { width: clamp(120px, 18vw, 170px); aspect-ratio: auto; border-radius: 12px; object-fit: contain; padding: 10px 12px; box-sizing: border-box; }
 .dealer .id { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .dealer b { font: 700 clamp(19px, 2.8vw, 28px)/1.1 var(--readout); letter-spacing: 1px; text-transform: uppercase; }
 .dealer .tel { font: 700 clamp(16px, 2.2vw, 20px)/1 var(--readout); letter-spacing: 1px; color: var(--dim); user-select: all; -webkit-user-select: all; }
@@ -189,6 +190,19 @@ footer .legal a:hover { color: var(--ink); }
         <p class="lede">Through our distributors.</p>
       </div>
     </div>
+    <div class="dealer">
+      <div class="who">
+        <img class="logo wide" src="media/hpg.svg" width="243" height="72" alt="HPG's logo">
+        <div class="id">
+          <b>HPG · H Performance Garage</b>
+          <span class="tel" id="tel">+974 7040 0766</span>
+        </div>
+      </div>
+      <div class="acts">
+        <button type="button" class="btn" id="copy-tel">Copy number</button>
+        <a class="btn gold" href="https://www.instagram.com/hpgarage/" target="_blank" rel="noopener">Instagram</a>
+      </div>
+    </div>
   </section>
 
   <section id="screens" class="rows">
@@ -296,6 +310,14 @@ footer .legal a:hover { color: var(--ink); }
     b.addEventListener('click', function () { state = b.dataset.state; show(); });
   });
   show();
+
+  // The distributor's number: copied where the viewer allows it, selected where it doesn't.
+  var copy = document.getElementById('copy-tel'), tel = document.getElementById('tel');
+  copy.addEventListener('click', function () {
+    var pickIt = function () { getSelection().selectAllChildren(tel); };
+    var said = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy number'; }, 1600); };
+    try { navigator.clipboard.writeText('+97470400766').then(said, pickIt); } catch (e) { pickIt(); }
+  });
 
 
   // The two recordings play by themselves, muted; with Reduce Motion they wait for a tap.

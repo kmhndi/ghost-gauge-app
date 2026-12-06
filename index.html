@@ -185,9 +185,9 @@ footer .legal a:hover { color: var(--ink); }
       </div>
     </div>
     <div class="panel glass">
-      <video id="pull" src="media/pro-pull.mp4" poster="media/pro-pull.jpg" width="800" height="480" muted loop playsinline preload="metadata" aria-label="The Pro's Race screen through a full pull: rpm, boost and speed climb until the engine is on its rev limiter and the rev blocks flash red."></video>
+      <img src="media/hpg-screen.png" width="800" height="480" loading="lazy" alt="HPG's own screen on the Pro at the rev limiter: the HPG logo at the top, boost big in the middle, rpm, speed and gear beside it, belt, GPS, coolant, intake air, fuel and volts round the edge.">
     </div>
-    <p class="cap">A pull to the rev limiter, drawn by the Pro's own renderer</p>
+    <p class="cap">HPG's own screen, designed for their customers, drawn by the Pro's own renderer</p>
   </section>
 
   <section id="distributors" class="rows">
@@ -344,9 +344,9 @@ footer .legal a:hover { color: var(--ink); }
   });
 
 
-  // The two recordings play by themselves, muted; with Reduce Motion they wait for a tap.
+  // The recording plays by itself, muted; with Reduce Motion they wait for a tap.
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  ['pull', 'dash'].forEach(function (id) {
+  ['dash'].forEach(function (id) {
     var v = document.getElementById(id);
     v.addEventListener('error', function () {       // no video here: its first frame stands in
       var im = new Image();

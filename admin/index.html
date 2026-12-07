@@ -105,6 +105,16 @@ ol.timeline .what b { font-weight: 600; }
 .req { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .req:last-child { border-bottom: 0; }
 .req .tools { gap: 6px; }
+.sgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.scard { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; color: var(--ink); text-decoration: none; background: var(--panel); }
+.scard:hover { border-color: var(--gold); }
+.scard .sbody { padding: 10px 12px 12px; display: grid; gap: 4px; }
+.scard .srow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pull { display: block; width: 100%; aspect-ratio: 5 / 3; object-fit: cover; background: #000; }
+.pull.big { border-radius: 10px; border: 1px solid var(--line); }
+.pull.nopull { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 13px; }
+.tpage { display: grid; gap: 14px; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); align-items: start; }
+@media (max-width: 860px) { .tpage { grid-template-columns: 1fr; } }
 .empty { color: var(--dim); padding: 18px; text-align: center; }
 .toast { position: fixed; inset-inline: 0; bottom: 18px; margin: 0 auto; width: max-content; max-width: calc(100vw - 32px); background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 10px 14px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
 .toast.show { opacity: 1; transform: none; }
@@ -527,7 +537,7 @@ table.mlist td.w { white-space: normal; }
       <div class="who"><span id="whoEmail"></span><button class="btn sm" id="reload" type="button">Refresh</button><button class="btn sm" id="signOut" type="button">Sign out</button></div>
     </div>
     <nav class="tabs" aria-label="Sections">
-      <a href="#overview">Overview</a><a href="#board">Board</a><a href="#calendar">Calendar</a><a href="#inventory">Inventory</a><a href="#units">Units</a><a href="#garages">Garages</a><a href="#credits">Credits</a><a href="#pros">Pros</a><a href="#licences">Licences</a><a href="#money">Money</a><a href="#team" hidden>Team</a>
+      <a href="#overview">Overview</a><a href="#board">Board</a><a href="#calendar">Calendar</a><a href="#inventory">Inventory</a><a href="#units">Units</a><a href="#garages">Garages</a><a href="#credits">Credits</a><a href="#pros">Pros</a><a href="#licences">Licences</a><a href="#store">Theme store</a><a href="#money">Money</a><a href="#team" hidden>Team</a>
     </nav>
   </header>
   <main id="view"></main>
@@ -609,12 +619,12 @@ async function show(session) {
 
 // ---------- the team: what the signed-in person may see and do (my_access(), migrations/20261109220000_team.sql) ----------
 // Only for showing the right things: the database checks every read and write itself.
-const AREAS = [['board', 'Board and calendar'], ['inventory', 'Inventory'], ['units', 'Units'], ['garages', 'Garages'], ['credits', 'Credits and payments'], ['pros', 'Pros'], ['licences', 'Licences'], ['money', 'Money']];
+const AREAS = [['board', 'Board and calendar'], ['inventory', 'Inventory'], ['units', 'Units'], ['garages', 'Garages'], ['credits', 'Credits and payments'], ['pros', 'Pros'], ['licences', 'Licences'], ['money', 'Money'], ['store', 'Theme store']];
 const ACTS = [['costs', 'See what parts cost', 'Prices on parts and orders in the inventory'], ['grant', 'Give or take credits', 'On a garage’s page'],
   ['prices', 'Change prices', 'The credit packs Studio sells'], ['cancel', 'Cancel a Pro serial', 'A wrong serial, within 7 days'], ['licence', 'Answer and revoke licences', 'Issue, refuse, revoke and restore']];
 const PAGE_AREA = { units:'units', unit:'units', garages:'garages', garage:'garages', credits:'credits', pros:'pros', licences:'licences',
-  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money', mbill:'money' };
-const TAB_AREA = { board:'board', calendar:'board', inventory:'inventory', units:'units', garages:'garages', credits:'credits', pros:'pros', licences:'licences', money:'money', team:'team' };
+  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money', mbill:'money', store:'store', theme:'store' };
+const TAB_AREA = { board:'board', calendar:'board', inventory:'inventory', units:'units', garages:'garages', credits:'credits', pros:'pros', licences:'licences', money:'money', store:'store', team:'team' };
 let ACCESS = null;
 const isOwner = () => !!ACCESS?.owner;
 const level = a => (isOwner() ? 'edit' : a === 'team' ? '' : ACCESS?.perms?.[a] || '');
@@ -648,8 +658,8 @@ async function load() {
       q(sb.rpc('team_garage_names')),
     ]);
     D = prep({ units, history, garages, licences, ledger, pros, prices, payments, counters, requests, names });
-    [D.board, D.inv, D.team, D.money] = await Promise.all([canSee('board') ? loadBoard() : null, canSee('inventory') ? loadInv() : null, isOwner() ? loadTeam() : null,
-      canSee('money') ? loadMoney() : null]);
+    [D.board, D.inv, D.team, D.money, D.store] = await Promise.all([canSee('board') ? loadBoard() : null, canSee('inventory') ? loadInv() : null, isOwner() ? loadTeam() : null,
+      canSee('money') ? loadMoney() : null, canSee('store') ? loadStore() : null]);
   } catch (e) { toast(`Couldn’t load: ${e.message}`, true); }
 }
 
@@ -663,18 +673,19 @@ window.addEventListener('hashchange', render);
 function render() {
   if (!D) return;
   const [page, arg] = decodeURIComponent(location.hash.slice(1) || 'overview').split('/');
-  document.querySelectorAll('nav.tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (page === 'unit' ? 'units' : page === 'garage' ? 'garages' : page === 'item' ? 'board' : ['mentry', 'mcust', 'morder'].includes(page) ? 'money' : ['part', 'receive', 'scan', 'bin', 'assemble'].includes(page) ? 'inventory' : page)));
+  document.querySelectorAll('nav.tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (page === 'unit' ? 'units' : page === 'garage' ? 'garages' : page === 'item' ? 'board' : page === 'theme' ? 'store' : ['mentry', 'mcust', 'morder'].includes(page) ? 'money' : ['part', 'receive', 'scan', 'bin', 'assemble'].includes(page) ? 'inventory' : page)));
   document.querySelectorAll('nav.tabs a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
   const waiting = D.requests.filter(r => r.status === 'pending').length;
   $('nav.tabs a[href="#licences"]').innerHTML = `Licences${waiting ? ` <span class="count">${waiting}</span>` : ''}`;
   const v = $('#view');
-  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder, mbill };
+  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder, mbill, store:storeTab, theme:themePage };
   const inv = ['inventory', 'part', 'receive', 'scan', 'bin', 'assemble'].includes(page);
   document.body.classList.toggle('invpage', inv); v.classList.toggle('inv', inv);
   const area = PAGE_AREA[page], ro = !!area && !canEdit(area);
   v.classList.toggle('ro', ro);
   v.innerHTML = area && !canSee(area) ? `<p class="panel">This part of the page isn’t open to you. Ask the owner if you need it. <a href="#overview">Overview</a></p>`
     : ro && ['receive', 'assemble'].includes(page) ? `<p class="panel">You can look at the inventory but not change it. <a href="#inventory">Back to the inventory</a></p>`
+    : ro && page === 'theme' && arg === 'new' ? `<p class="panel">You can look at the theme store but not change it. <a href="#store">Back to the theme store</a></p>`
     : ro && (page === 'money' && ['out', 'in', 'partner', 'repay', 'journal', 'order'].includes(arg) || page === 'mcust' && String(arg).startsWith('new-')) ? `<p class="panel">You can look at the money but not record any. <a href="#money">Back to Money</a></p>`
     : (views[page] || overview)(arg);
   if (ro) {                                    // view only: the fields that would save show what's there, nothing more
@@ -978,7 +989,7 @@ async function loadTeam() {
 const LOG_WHAT = { units:'unit', unit_history:'unit history', garages:'garage', ledger:'credits', prices:'price', pros:'Pro', licences:'licence',
   licence_requests:'licence request', board_items:'workstream', board_steps:'step', board_notes:'calendar note', inv_items:'part', inv_moves:'stock',
   inv_boms:'build list', inv_bom_lines:'build list', inv_orders:'order', inv_order_lines:'order line', inv_holds:'hold', inv_assemblies:'assembly', admins:'team member',
-  money_entries:'money entry', money_settings:'agreement', money_partners:'partner', money_months:'bank month', money_customers:'customer' };
+  money_entries:'money entry', money_settings:'agreement', money_partners:'partner', money_months:'bank month', money_customers:'customer', store_themes:'theme' };
 const AREA_NAME = { ...Object.fromEntries(AREAS), team:'Team' };
 let tView = { who:'' };
 function team(sel) {
@@ -1052,6 +1063,172 @@ function team(sel) {
         <td>${esc(l.action)} ${esc(LOG_WHAT[l.what] || l.what)}${l.title || l.row_key ? ` <span class="mono">${esc(l.title || l.row_key)}</span>` : ''}</td><td class="wrap dim">${esc(l.detail)}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="empty">Nothing yet. Every change anyone makes on this page shows here.</p>'}
   </section>`;
+}
+
+// ---------- the theme store: Pro themes the app sells (migrations/20261207120000_theme_store.sql, README "Theme store") ----------
+// A theme is a screens package from Ghost Studio, a picture and a video of it through the hard pull. The app shows a
+// published theme between its dates (no end date: it stays) and sells it through Apple's in-app purchase, so the
+// App Store product must exist in App Store Connect at the same price before it goes live.
+const STORE_MEDIA = `${PROJECT}/storage/v1/object/public/store-media/`;
+const APPLE_PREFIX = 'com.almohannadi.GhostGauge.pro.theme.';
+const SSTATE = { live:['LIVE IN THE APP', 'active'], scheduled:['SCHEDULED', 'soon'], ended:['ENDED', 'cancelled'], draft:['DRAFT', 'demo'] };
+async function loadStore() {
+  try { return await q(sb.from('store_themes').select('*').order('featured', { ascending:false }).order('sort').order('id')); }
+  catch (e) { toast(`Couldn’t load the theme store: ${e.message}`, true); return null; }
+}
+function storeState(t) {
+  const now = Date.now();
+  if (!t.published) return 'draft';
+  if (t.ends_at && new Date(t.ends_at) <= now) return 'ended';
+  if (t.starts_at && new Date(t.starts_at) > now) return 'scheduled';
+  return 'live';
+}
+const storeWindow = t => `${t.starts_at ? `From ${when(t.starts_at)}` : 'From when it’s published'} · ${t.ends_at ? `until ${when(t.ends_at)}` : 'stays forever'}`;
+const storePull = (t, cls = '') => t.video_path
+  ? `<video class="pull ${cls}" src="${esc(STORE_MEDIA + t.video_path)}" ${t.picture_path ? `poster="${esc(STORE_MEDIA + t.picture_path)}"` : ''} muted autoplay loop playsinline aria-label="${esc(t.name)} through a hard pull"></video>`
+  : t.picture_path ? `<img class="pull ${cls}" src="${esc(STORE_MEDIA + t.picture_path)}" alt="${esc(t.name)}">` : `<div class="pull ${cls} nopull">No hard pull video yet</div>`;
+function storeTab() {
+  if (!D.store) return '<p class="panel">The theme store didn’t load. Refresh to try again.</p>';
+  const by = s => D.store.filter(t => storeState(t) === s);
+  const card = t => { const [w, c] = SSTATE[storeState(t)];
+    return `<a class="scard" href="#theme/${t.id}">${storePull(t)}<div class="sbody"><div class="srow"><b>${esc(t.name)}</b><span class="badge ${c}">${w}</span></div>
+      <small>${esc(t.subtitle || '')}</small><div class="srow"><span class="mono">${Number(t.price_qar).toFixed(0)} QAR</span>${t.featured ? '<span class="badge demo">FEATURED</span>' : ''}</div>
+      <small class="dim">${esc(storeWindow(t))}</small></div></a>`; };
+  const group = (s, title, none) => { const xs = by(s); return `<section class="panel"><h2>${title} <span class="dim">${xs.length}</span></h2>
+    ${xs.length ? `<div class="sgrid">${xs.map(card).join('')}</div>` : `<p class="empty">${none}</p>`}</section>`; };
+  const live = by('live');
+  return `<h1>Theme store</h1>
+  <p class="dim" style="margin:-6px 0 14px">Themes for the Ghost Gauge Pro. A published theme shows in the app between its dates, every one playing its hard pull. The app only shows the store to a phone connected to a Pro.</p>
+  <div class="tools" style="margin-bottom:14px">${canEdit('store') ? '<a class="btn gold" href="#theme/new">+ New theme</a>' : ''}
+    <span class="dim">${live.length} live · Apple keeps 15% (Small Business Program): a 150 QAR theme pays 127.50 QAR</span></div>
+  ${group('live', 'Live in the app', 'Nothing is in the store right now.')}
+  ${group('scheduled', 'Scheduled', 'Nothing waiting for its day.')}
+  ${group('draft', 'Drafts', 'No drafts. A new theme starts as one.')}
+  ${group('ended', 'Ended', 'None has ended yet.')}`;
+}
+// datetime-local in Doha time, both ways
+const dohaInput = v => (v ? when(v).replace(' ', 'T') : '');
+const dohaISO = s => (s ? new Date(`${s}:00+03:00`).toISOString() : null);
+function themePage(arg) {
+  if (!D.store) return '<p class="panel">The theme store didn’t load. Refresh to try again.</p>';
+  const isNew = arg === 'new', t = isNew ? null : D.store.find(x => String(x.id) === String(arg));
+  if (!isNew && !t) return '<p class="panel">No such theme. <a href="#store">Back to the theme store</a></p>';
+  const st = t ? storeState(t) : 'draft', [w, c] = SSTATE[st];
+  const v = k => esc(t?.[k] ?? '');
+  setTimeout(() => themeBind(t), 0);
+  const fileRow = (id, label, accept, have, hint) => `<label class="full">${label}<input type="file" id="${id}" accept="${accept}"><small class="dim">${have ? `Uploaded: <span class="mono">${esc(have)}</span>. Pick a file to replace it.` : hint}</small></label>`;
+  return `<p><a href="#store">← Theme store</a></p>
+  <h1>${isNew ? 'New theme' : esc(t.name)} <span class="badge ${c}">${w}</span></h1>
+  <div class="tpage">
+    <section class="panel"><h2>In the app</h2>
+      <div class="form">
+        <label>Name<input id="thName" maxlength="40" value="${v('name')}" placeholder="Endurance"></label>
+        <label>Name in Arabic<input id="thNameAr" maxlength="40" dir="rtl" lang="ar" value="${v('name_ar')}"></label>
+        <label>Line under the name<input id="thSub" maxlength="60" value="${v('subtitle')}" placeholder="The gear big, for racing"></label>
+        <label>The line in Arabic<input id="thSubAr" maxlength="60" dir="rtl" lang="ar" value="${v('subtitle_ar')}"></label>
+        <label class="full">What it changes<textarea id="thDesc" maxlength="600" rows="3">${v('description')}</textarea></label>
+        <label class="full">What it changes, in Arabic<textarea id="thDescAr" maxlength="600" rows="3" dir="rtl" lang="ar">${v('description_ar')}</textarea></label>
+      </div>
+      <h2 style="margin-top:18px">Price and App Store</h2>
+      <div class="form">
+        <label>Price (QAR)<input id="thPrice" type="number" min="1" max="2000" step="0.01" value="${t ? Number(t.price_qar) : 150}"></label>
+        <label>Product id${isNew ? '' : ' (can’t change: people own it)'}<input id="thSlug" ${isNew ? '' : 'disabled'} maxlength="40" value="${v('slug')}" placeholder="endurance"></label>
+        <label class="full">App Store product<input id="thApple" maxlength="100" value="${v('apple_product_id')}" placeholder="${APPLE_PREFIX}endurance">
+          <small class="dim">Make it in App Store Connect first (the app → In-App Purchases → Non-Consumable) with the same id and the price nearest yours (149.99 QAR for 150). The app shows Apple’s price.</small></label>
+      </div>
+      <h2 style="margin-top:18px">When it shows</h2>
+      <div class="form">
+        <label>Shows from (Doha)<input id="thStart" type="datetime-local" value="${dohaInput(t?.starts_at)}"><small class="dim">Empty: as soon as it’s published</small></label>
+        <label>Ends<select id="thEndKind"><option value="forever" ${t?.ends_at ? '' : 'selected'}>Stays forever</option><option value="on" ${t?.ends_at ? 'selected' : ''}>Ends on a day</option></select></label>
+        <label id="thEndWrap" ${t?.ends_at ? '' : 'hidden'}>Ends on (Doha)<input id="thEnd" type="datetime-local" value="${dohaInput(t?.ends_at)}"></label>
+        <label>Order in the store<input id="thSort" type="number" step="1" value="${t?.sort ?? 0}"><small class="dim">Lower comes first</small></label>
+        <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="thFeat" ${t?.featured ? 'checked' : ''}> Featured at the top</label>
+      </div>
+      <h2 style="margin-top:18px">Files</h2>
+      <div class="form">
+        ${fileRow('thPkg', 'Screens package (from Ghost Studio)', '.ghostpkg,.json,application/json,application/octet-stream', t?.package_path ? `${t.package_path}${t.package_bytes ? ` · ${(t.package_bytes / 1024).toFixed(0)} KB` : ''}` : '', 'What the Pro installs. Kept private: only a buyer’s Pro gets it.')}
+        ${fileRow('thPic', 'Picture', 'image/png,image/jpeg,image/webp', t?.picture_path, 'One frame of the theme, 800 × 480. Shown while the video loads.')}
+        ${fileRow('thVid', 'Hard pull video', 'video/mp4,video/quicktime', t?.video_path, 'The theme through the 13 s hard pull, made with tools/dev/pro_drive_video.py. Up to 50 MB.')}
+      </div>
+      <p class="msg" id="thMsg"></p>
+      <div class="tools" style="margin-top:12px">
+        <button class="btn" id="thSave" type="button">${isNew ? 'Save as a draft' : 'Save'}</button>
+        ${!isNew && !t.published ? '<button class="btn gold" id="thPublish" type="button">Publish</button>' : ''}
+        ${!isNew && t.published ? '<button class="btn" id="thHide" type="button">Take out of the app</button>' : ''}
+        ${!isNew && !t.published && !t.ever_published ? '<button class="btn danger" id="thDelete" type="button">Delete draft</button>' : ''}
+      </div>
+    </section>
+    <section class="panel"><h2>How the app shows it</h2>
+      ${t ? storePull(t, 'big') : '<div class="pull big nopull">Upload the hard pull video to see it here</div>'}
+      <p style="margin:10px 0 2px"><b>${v('name') || 'Name'}</b> <span class="mono" style="float:right">${t ? Number(t.price_qar).toFixed(0) : 150} QAR</span></p>
+      <p class="dim" style="margin:0">${v('subtitle')}</p>
+      ${t ? `<p class="dim" style="margin-top:12px">${esc(storeWindow(t))}${t.ends_at ? ' · the app marks it LIMITED' : ''}</p>
+        <p class="dim">Added ${when(t.created_at)}${t.created_by ? ` by ${esc(t.created_by === me ? 'you' : t.created_by)}` : ''} · changed ${when(t.updated_at)}${t.updated_by ? ` by ${esc(t.updated_by === me ? 'you' : t.updated_by)}` : ''}</p>` : ''}
+      <p class="msg">Before it goes live: the package, the picture, the hard pull video and the App Store product. A theme that was ever live can be taken out of the app or ended, never deleted, since people own it.</p>
+    </section>
+  </div>`;
+}
+async function storeUpload(bucket, slug, file) {
+  const ext = (file.name.split('.').pop() || 'bin').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toLowerCase();
+  const where = `${slug}/${Date.now()}-${crypto.randomUUID().slice(0, 6)}.${ext}`;
+  const { error } = await sb.storage.from(bucket).upload(where, file, { contentType:file.type || 'application/octet-stream', cacheControl:'31536000' });
+  if (error) throw new Error(`${file.name}: ${error.message}`);
+  return where;
+}
+function themeBind(t) {
+  const msg = $('#thMsg'); if (!msg) return;
+  $('#thEndKind')?.addEventListener('change', e => { $('#thEndWrap').hidden = e.target.value !== 'on'; });
+  $('#thSlug')?.addEventListener('input', e => { const s = e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'); e.target.value = s;
+    const a = $('#thApple'); if (!a.dataset.touched) a.value = s ? APPLE_PREFIX + s : ''; });
+  $('#thName')?.addEventListener('input', e => { const s = $('#thSlug'); if (s && !s.disabled && !s.dataset.touched) { s.value = e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); s.dispatchEvent(new Event('input')); } });
+  $('#thSlug')?.addEventListener('keydown', e => { e.target.dataset.touched = '1'; });
+  $('#thApple')?.addEventListener('keydown', e => { e.target.dataset.touched = '1'; });
+  const save = async (extra = {}) => {
+    const slug = t ? t.slug : $('#thSlug').value.trim();
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug)) throw new Error('The product id is 2 to 40 lower case letters, digits and dashes');
+    const endOn = $('#thEndKind').value === 'on', start = dohaISO($('#thStart').value), end = endOn ? dohaISO($('#thEnd').value) : null;
+    if (endOn && !end) throw new Error('Pick the day it ends, or choose Stays forever');
+    if (start && end && new Date(end) <= new Date(start)) throw new Error('It has to end after it starts');
+    const row = { name:$('#thName').value.trim(), name_ar:$('#thNameAr').value.trim(), subtitle:$('#thSub').value.trim(), subtitle_ar:$('#thSubAr').value.trim(),
+      description:$('#thDesc').value.trim(), description_ar:$('#thDescAr').value.trim(), price_qar:Number($('#thPrice').value),
+      apple_product_id:$('#thApple').value.trim(), starts_at:start, ends_at:end, sort:Number($('#thSort').value) || 0, featured:$('#thFeat').checked };
+    if (!row.name) throw new Error('Give it a name');
+    if (!(row.price_qar > 0)) throw new Error('Give it a price');
+    const pkg = $('#thPkg').files[0], pic = $('#thPic').files[0], vid = $('#thVid').files[0];
+    if (vid && vid.size > 50 * 1048576) throw new Error('The video is over 50 MB');
+    if (pkg) { msg.textContent = 'Uploading the package…'; row.package_path = await storeUpload('store-packages', slug, pkg); row.package_bytes = pkg.size; }
+    if (pic) { msg.textContent = 'Uploading the picture…'; row.picture_path = await storeUpload('store-media', slug, pic); }
+    if (vid) { msg.textContent = 'Uploading the hard pull video…'; row.video_path = await storeUpload('store-media', slug, vid); }
+    Object.assign(row, extra);
+    msg.textContent = 'Saving…';
+    const r = t ? await sb.from('store_themes').update(row).eq('id', t.id).select().single() : await sb.from('store_themes').insert({ ...row, slug }).select().single();
+    // the old picture and video go once the theme points at the new ones; if the save failed, the new ones go instead
+    // (never a package: someone who bought an earlier version may still need it)
+    const media = ['picture_path', 'video_path'].filter(k => row[k]);
+    const gone = r.error ? media.map(k => row[k]) : media.map(k => t?.[k]).filter((v, i) => v && v !== row[media[i]]);
+    if (gone.length) { const { error } = await sb.storage.from('store-media').remove(gone); if (error) console.warn('store-media remove', error.message); }
+    if (r.error) throw new Error(/check constraint/.test(r.error.message) && extra.published ? 'It can’t go live yet: it needs the package, the picture, the hard pull video and the App Store product'
+      : /duplicate key/.test(r.error.message) ? 'That product id is taken' : r.error.message);
+    return r.data;
+  };
+  const run = (btn, extra, done) => btn?.addEventListener('click', async () => {
+    if (extra.published && !confirm('Publish it? It shows in the app from its start date. Check the App Store product exists at the same price first.')) return;
+    if (extra.published === false && !confirm('Take it out of the app? People who bought it keep it.')) return;
+    document.querySelectorAll('.tpage button').forEach(b => { b.disabled = true; }); msg.className = 'msg';
+    try { const row = await save(extra); D.store = await loadStore() || D.store; toast(done); location.hash = `#theme/${row.id}`; render(); }
+    catch (e) { msg.className = 'msg bad'; msg.textContent = e.message; document.querySelectorAll('.tpage button').forEach(b => { b.disabled = false; }); }
+  });
+  run($('#thSave'), {}, 'Saved');
+  run($('#thPublish'), { published:true }, 'Published');
+  run($('#thHide'), { published:false }, 'Taken out of the app');
+  $('#thDelete')?.addEventListener('click', async () => {
+    if (!confirm(`Delete the draft ${t.name}? This can’t be undone.`)) return;
+    const { error } = await sb.from('store_themes').delete().eq('id', t.id);
+    if (error) return toast(error.message, true);
+    const media = [t.picture_path, t.video_path].filter(Boolean);
+    if (media.length) await sb.storage.from('store-media').remove(media);
+    D.store = await loadStore() || D.store; toast('Draft deleted'); location.hash = '#store';
+  });
 }
 
 // ---------- the board: workstreams, their steps, the calendar (migrations/20261024120409_board.sql) ----------

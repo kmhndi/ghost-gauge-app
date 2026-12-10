@@ -2922,9 +2922,12 @@ function mAmountCell(e) {
   if (e.cash < 0) return `−${qa(-e.cash)}`;
   return `<span class="dim">${e.kind === 'correction' ? '±' : ''}${qa(e.amount)}</span>`;
 }
-const mReceipt = e => (e.receipt ? `<span class="badge active">${esc((e.receipt.split('.').pop() || 'file').toUpperCase().slice(0, 4))}</span>`
+// an entry's receipts (migrations/20261210061148_money_receipts.sql); `receipt` alone on a database from before them
+const mRecs = e => (e.receipts?.length ? e.receipts : e.receipt ? [e.receipt] : []);
+const mExt = path => esc((path.split('.').pop() || 'file').toUpperCase().slice(0, 4));
+const mReceipt = e => (mRecs(e).length ? `<span class="badge active">${mRecs(e).length > 1 ? `${mRecs(e).length} FILES` : mExt(mRecs(e)[0])}</span>`
   : ['out', 'bill', 'in', 'partner_in', 'repay', 'draw'].includes(e.kind) && mLive(e) ? '<span class="badge soon">MISSING</span>' : '<span class="dim">—</span>');
-const needsReceipt = e => mLive(e) && !e.receipt && ['out', 'bill', 'in', 'partner_in'].includes(e.kind);
+const needsReceipt = e => mLive(e) && !mRecs(e).length && ['out', 'bill', 'in', 'partner_in'].includes(e.kind);
 // something bought: money out or a bill, but not a payment on a bill, which was counted when the bill was
 const mIsCost = e => mLive(e) && ['out', 'bill'].includes(e.kind) && !e.lines.some(l => l.amount > 0 && mAcct(l.account).kind === 'payable');
 
@@ -3102,7 +3105,7 @@ function mCsv(entries, name) {
   const cell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const out = [['date', 'entry', 'kind', 'what', 'vendor', 'account', 'account name', 'debit', 'credit', 'currency', 'original amount', 'rate', 'ref', 'receipt', 'note', 'undoes', 'by']];
   [...entries].reverse().forEach(e => e.lines.forEach(l => out.push([e.on_date, e.id, e.kind, e.title, e.vendor, l.account, mAcct(l.account).name,
-    l.amount > 0 ? l.amount.toFixed(2) : '', l.amount < 0 ? (-l.amount).toFixed(2) : '', e.currency, e.amount_orig.toFixed(2), e.rate, e.ref, e.receipt ? 'yes' : '', e.note, e.corrects || '', e.by])));
+    l.amount > 0 ? l.amount.toFixed(2) : '', l.amount < 0 ? (-l.amount).toFixed(2) : '', e.currency, e.amount_orig.toFixed(2), e.rate, e.ref, mRecs(e).length || '', e.note, e.corrects || '', e.by])));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + out.map(r => r.map(cell).join(',')).join('\n')], { type:'text/csv' }));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -3121,7 +3124,7 @@ function moneyForm(kind) {
     <label>Currency<select id="fCur">${MCUR.map(c => `<option>${c}</option>`).join('')}</select></label>
     <label id="fRateL" hidden>QAR for 1 <span id="fCurN"></span><input id="fRate" inputmode="decimal"></label>
     <div><span class="dim" style="font-size:12.5px">In QAR</span><b class="num" id="fQar" style="display:block;font-size:22px;line-height:1.6">0.00</b></div>`;
-  const receipt = (label) => `<label>${label}<input type="file" id="fFile" accept="image/*,application/pdf"></label>`;
+  const receipt = (label) => `<label>${label}<small class="dim"> · one or more</small><input type="file" id="fFile" accept="image/*,application/pdf" multiple></label>`;
   const common = `<label>Date<input type="date" id="fDate" value="${today()}" max="${today()}"></label>`;
   let body = '';
   const how0 = kind === 'out' && mOutHow ? mOutHow : 'all'; if (kind === 'out') mOutHow = null;
@@ -3246,8 +3249,8 @@ function mBindForm(kind) {
     if (kind === 'partner') { fn = 'money_partner_in'; Object.assign(p, { partner:v('#fPartner'), as:r('fAs'), into:v('#fInto') }); }
     if (kind === 'repay') { fn = 'money_repay'; Object.assign(p, { partner:v('#fPartner'), as:r('fAs'), from:v('#fFrom') }); }
     if (kind === 'journal') { fn = 'money_journal'; Object.assign(p, { debit:v('#fDr'), credit:v('#fCr') }); }
-    const file = $('#fFile')?.files?.[0];
-    if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+    const files = mFiles('#fFile');
+    if (mTooBig(files)) return toast(mTooBig(files), true);
     e.target.disabled = true;
     const { data:id, error } = await sb.rpc(fn, { p });
     if (error) { e.target.disabled = false; return toast(error.message, true); }
@@ -3255,10 +3258,10 @@ function mBindForm(kind) {
     if (fn === 'money_bill') {          // the answer is the bill; its receipt goes on the bill's first entry
       D.money = await loadMoney();
       const first = M()?.billById.get(Number(id))?.entries[0];
-      if (file && first) { note = (await mUpload(first.id, file)) ? 'Saved with its receipt' : 'Saved, but the receipt didn’t upload: add it on the entry’s page'; D.money = await loadMoney(); }
+      if (files.length && first) { note = mSavedNote('Saved', files, await mUploadAll(first.id, files)); D.money = await loadMoney(); }
       toast(note); location.hash = `#mbill/${id}`; return;
     }
-    if (file) note = (await mUpload(id, file)) ? 'Saved with its receipt' : 'Saved, but the receipt didn’t upload: add it on the entry’s page';
+    if (files.length) note = mSavedNote('Saved', files, await mUploadAll(id, files));
     D.money = await loadMoney(); toast(note);
     location.hash = `#mentry/${id}`;
   });
@@ -3273,6 +3276,15 @@ async function mUpload(id, file, path) {
   const r = await sb.rpc('money_attach', { p_id:id, p_path:where });
   if (r.error) { toast(r.error.message, true); return null; }
   return where;
+}
+const mFiles = sel => [...($(sel)?.files || [])];
+const mTooBig = files => { const big = files.find(f => f.size > 15e6); return big ? `${big.name} is over 15 MB` : ''; };
+async function mUploadAll(id, files) { let ok = 0; for (const f of files) if (await mUpload(id, f)) ok++; return ok; }
+function mSavedNote(what, files, ok, word = 'receipt') {
+  if (!files.length) return what;
+  if (ok === files.length) return `${what} with ${files.length === 1 ? `its ${word}` : `its ${files.length} ${word}s`}`;
+  const bad = files.length - ok;
+  return `${what}, but ${bad === files.length ? (bad === 1 ? `the ${word}` : `the ${word}s`) : `${bad} of the ${files.length} ${word}s`} didn’t upload: add ${bad === 1 ? 'it' : 'them'} on the entry’s page`;
 }
 async function mOpenFile(path) {
   const w = window.open('', '_blank');
@@ -3396,13 +3408,13 @@ function morder(arg) {
     $('#pSave')?.addEventListener('click', async ev => {
       const amt = parseFloat($('#pAmt').value);
       if (!(amt > 0)) return toast('Type what was paid', true);
-      const file = $('#pFile')?.files?.[0];
-      if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+      const files = mFiles('#pFile');
+      if (mTooBig(files)) return toast(mTooBig(files), true);
       ev.target.disabled = true;
       const { data:id, error } = await sb.rpc('money_order_pay', { p:{ order:o.id, amount:amt, date:$('#pDate').value, into:$('#pInto').value, note:$('#pNote').value } });
       if (error) { ev.target.disabled = false; return toast(error.message, true); }
       let note = 'Payment recorded';
-      if (file) note = (await mUpload(id, file)) ? 'Payment recorded with its slip' : 'Payment recorded, but the slip didn’t upload: add it on the entry’s page';
+      if (files.length) note = mSavedNote('Payment recorded', files, await mUploadAll(id, files), 'slip');
       D.money = await loadMoney(); toast(note); rerender();
     });
     $('#pAll')?.addEventListener('click', () => { $('#pAmt').value = o.owed.toFixed(2); });
@@ -3454,7 +3466,7 @@ function morder(arg) {
         <div class="form"><label>Amount, QAR<input id="pAmt" inputmode="decimal" class="num" style="font-size:17px" placeholder="${qa(o.owed)}"></label>
           <label>Date<input type="date" id="pDate" value="${today()}" max="${today()}"></label>
           <label>Into<select id="pInto">${cash.map(a => `<option value="${a.code}">${esc(a.name)}</option>`).join('')}</select></label>
-          <label>Payment slip<input type="file" id="pFile" accept="image/*,application/pdf"></label>
+          <label>Payment slip<small class="dim"> · one or more</small><input type="file" id="pFile" accept="image/*,application/pdf" multiple></label>
           <label class="full">Note<input id="pNote" placeholder="Fawran, cash, a transfer"></label></div>
         <div class="tools" style="margin-top:12px"><button class="btn gold" id="pSave" type="button">Record the payment</button><button class="btn" id="pAll" type="button">All ${qa(o.owed)}</button></div></div>`
         : `<p class="dim" style="font-size:12.5px;margin:12px 0 0">${o.status === 'cancelled' ? 'Cancelled: nothing is owed.' : 'Paid in full.'}</p>`}
@@ -3646,13 +3658,13 @@ function mbill(arg) {
     $('#pSave')?.addEventListener('click', async ev => {
       const amt = parseFloat($('#pAmt').value);
       if (!(amt > 0)) return toast('Type what was paid', true);
-      const file = $('#pFile')?.files?.[0];
-      if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+      const files = mFiles('#pFile');
+      if (mTooBig(files)) return toast(mTooBig(files), true);
       ev.target.disabled = true;
       const { data:id, error } = await sb.rpc('money_bill_pay', { p:{ bill:b.id, amount:amt, date:$('#pDate').value, paid_by:from(), settle:isPartner() ? $('#pSet').value : '', note:$('#pNote').value } });
       if (error) { ev.target.disabled = false; return toast(error.message, true); }
       let note = 'Payment recorded';
-      if (file) note = (await mUpload(id, file)) ? 'Payment recorded with its receipt' : 'Payment recorded, but the receipt didn’t upload: add it on the entry’s page';
+      if (files.length) note = mSavedNote('Payment recorded', files, await mUploadAll(id, files));
       D.money = await loadMoney(); toast(note); rerender();
     });
     $('#pAll')?.addEventListener('click', () => { $('#pAmt').value = b.owed.toFixed(2); });
@@ -3694,7 +3706,7 @@ function mbill(arg) {
           <label>Date<input type="date" id="pDate" value="${today()}" max="${today()}"></label>
           <label>Paid from<select id="pFrom">${cash.map(a => `<option value="${a.code}">${esc(a.name)}</option>`).join('')}${parts.map(p => `<option value="${p.id}">${esc(p.name)}’s own money</option>`).join('')}</select></label>
           <label id="pSetL" hidden>So the company<select id="pSet"><option value="loan" ${S.card_default !== 'capital' ? 'selected' : ''}>pays it back later (a loan)</option><option value="capital" ${S.card_default === 'capital' ? 'selected' : ''}>counts it as capital</option></select></label>
-          <label>Receipt<input type="file" id="pFile" accept="image/*,application/pdf"></label>
+          <label>Receipts<small class="dim"> · one or more</small><input type="file" id="pFile" accept="image/*,application/pdf" multiple></label>
           <label class="full">Note<input id="pNote" placeholder="A transfer, cash, Fawran"></label></div>
         <div class="tools" style="margin-top:12px"><button class="btn gold" id="pSave" type="button">Record the payment</button><button class="btn" id="pAll" type="button">All ${qa(b.owed)}</button></div></div>`
         : `<p class="dim" style="font-size:12.5px;margin:12px 0 0">${b.status === 'cancelled' ? 'Cancelled: nothing is owed.' : 'Paid in full.'}</p>`}
@@ -3715,9 +3727,16 @@ function mentry(arg) {
       const id = await writeMoney(sb.rpc('money_reverse', { p_id:e.id, p_why:why }), 'Undone with a correction');
       if (id) location.hash = `#mentry/${id}`;
     });
-    $('#eFile')?.addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return;
-      if (await mUpload(e.id, f)) { D.money = await loadMoney(); toast('Receipt added'); rerender(); } });
-    $('#eOpen')?.addEventListener('click', () => mOpenFile(e.receipt));
+    $('#eFile')?.addEventListener('change', async ev => { const files = [...ev.target.files]; if (!files.length) return;
+      if (mTooBig(files)) return toast(mTooBig(files), true);
+      const ok = await mUploadAll(e.id, files);
+      if (ok) { D.money = await loadMoney(); toast(ok === files.length ? (ok === 1 ? 'Receipt added' : `${ok} receipts added`) : `${ok} of ${files.length} added`, ok !== files.length); rerender(); } });
+    document.querySelectorAll('[data-ropen]').forEach(b => b.addEventListener('click', () => mOpenFile(mRecs(e)[+b.dataset.ropen])));
+    document.querySelectorAll('[data-rdrop]').forEach(b => b.addEventListener('click', async () => {
+      const path = mRecs(e)[+b.dataset.rdrop];
+      if (!confirm(`Take ${path.split('/').pop()} off this entry? The file is kept, and the activity log notes it.`)) return;
+      if (await writeMoney(sb.rpc('money_detach', { p_id:e.id, p_path:path }), 'Taken off') !== null) rerender();
+    }));
   });
   const w = mWho(e);
   return `<a class="back" href="#money/tx">← Transactions</a>
@@ -3742,11 +3761,12 @@ function mentry(arg) {
       </dl>
       <div class="tools ro-hide" style="margin-top:16px">${!e.undone && canEdit('money') ? '<button class="btn danger" id="eUndo" type="button">Undo with a correction</button>' : ''}</div>
     </section>
-    <section class="panel"><h2>Receipt</h2>
-      ${e.receipt ? `<p style="margin:0 0 12px">${mReceipt(e)} <span class="mono">${esc(e.receipt.split('/').pop())}</span></p><div class="tools"><button class="btn" id="eOpen" type="button">Open</button>
-          <label class="btn ro-hide">Replace<input type="file" id="eFile" accept="image/*,application/pdf" hidden></label></div>`
+    <section class="panel"><h2>Receipts${mRecs(e).length > 1 ? ` · ${mRecs(e).length}` : ''}</h2>
+      ${mRecs(e).length ? `<div style="margin:0 0 12px">${mRecs(e).map((r, k) => `<div class="prow2" ${k ? '' : 'style="border-top:0;padding-top:0"'}><span style="display:flex;gap:8px;align-items:center;min-width:0"><span class="badge active">${mExt(r)}</span><span class="mono" style="overflow-wrap:anywhere">${esc(r.split('/').pop())}</span></span>
+            <div class="tools"><button class="btn sm" type="button" data-ropen="${k}">Open</button>${canEdit('money') && e.receipts?.length ? `<button class="btn sm ro-hide" type="button" data-rdrop="${k}">Take off</button>` : ''}</div></div>`).join('')}</div>
+          <label class="btn ro-hide">Add more<input type="file" id="eFile" accept="image/*,application/pdf" multiple hidden></label>`
         : `<p class="dim" style="margin:0 0 12px">${needsReceipt(e) ? 'No receipt yet. Without one the expense can’t be proved.' : 'None.'}</p>
-          <label class="btn gold ro-hide">Add a receipt<input type="file" id="eFile" accept="image/*,application/pdf" hidden></label>`}
+          <label class="btn gold ro-hide">Add receipts<input type="file" id="eFile" accept="image/*,application/pdf" multiple hidden></label>`}
       <h2 style="margin-top:22px">Lines</h2>
       <table><thead><tr><th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
         ${e.lines.map(l => `<tr><td><span class="mono">${l.account}</span> ${esc(mAcct(l.account).name)}</td><td class="r num">${l.amount > 0 ? qa(l.amount) : ''}</td><td class="r num">${l.amount < 0 ? qa(-l.amount) : ''}</td></tr>`).join('')}
@@ -4109,7 +4129,7 @@ function moneyReportMore({ P, PN, span, asOf, balAt, sales, cogs, run, net, bank
   const costsSec = { parts:costParts.length ? [`${costTop}${costParts[0]}`, ...costParts.slice(1)] : [`${costTop}${CL.sum('Nothing', [])}`] };
 
   // notes
-  const need = pLive.filter(e => ['out', 'bill', 'in', 'partner_in'].includes(e.kind)), noRec = need.filter(e => !e.receipt).length;
+  const need = pLive.filter(e => ['out', 'bill', 'in', 'partner_in'].includes(e.kind)), noRec = need.filter(e => !mRecs(e).length).length;
   const fx = {}; pLive.filter(e => e.currency !== 'QAR').forEach(e => { const f = fx[e.currency] || (fx[e.currency] = { n:0, lo:e.rate, hi:e.rate }); f.n++; f.lo = Math.min(f.lo, e.rate); f.hi = Math.max(f.hi, e.rate); });
   const fxOwed = toPay.filter(x => x.b.currency !== 'QAR');
   const notes = [
@@ -4137,8 +4157,10 @@ function moneyReportMore({ P, PN, span, asOf, balAt, sales, cogs, run, net, bank
 function moneyChecks() {
   const miss = M().entries.filter(needsReceipt), cashAccts = mOf('cash').filter(a => M().lines.some(l => l.account === a.code));
   setTimeout(() => {
-    document.querySelectorAll('[data-rfile]').forEach(inp => inp.addEventListener('change', async () => { const f = inp.files[0]; if (!f) return;
-      if (await mUpload(+inp.dataset.rfile, f)) { D.money = await loadMoney(); toast('Receipt added'); rerender(); } }));
+    document.querySelectorAll('[data-rfile]').forEach(inp => inp.addEventListener('change', async () => { const files = [...inp.files]; if (!files.length) return;
+      if (mTooBig(files)) return toast(mTooBig(files), true);
+      const ok = await mUploadAll(+inp.dataset.rfile, files);
+      if (ok) { D.money = await loadMoney(); toast(ok === 1 ? 'Receipt added' : `${ok} receipts added`); rerender(); } }));
     $('#bSave')?.addEventListener('click', async e => {
       const [acct, ym] = $('#bMonth').value.split('|');
       const st = parseFloat($('#bStmt').value);
@@ -4153,7 +4175,7 @@ function moneyChecks() {
   return `${mHead('checks')}
   <section class="panel"><h2>Receipts missing</h2>
     ${miss.length ? `<table><tbody>${miss.map(e => `<tr><td class="dim">${esc(e.on_date)}</td><td class="wrap"><a href="#mentry/${e.id}">${esc(e.title)}</a>${e.vendor ? `<small class="msub">${esc(e.vendor)}</small>` : ''}</td>
-      <td class="r num">${qa(e.amount)}</td><td class="r ro-hide"><label class="btn sm">Add receipt<input type="file" data-rfile="${e.id}" accept="image/*,application/pdf" hidden></label></td></tr>`).join('')}</tbody></table>`
+      <td class="r num">${qa(e.amount)}</td><td class="r ro-hide"><label class="btn sm">Add receipts<input type="file" data-rfile="${e.id}" accept="image/*,application/pdf" multiple hidden></label></td></tr>`).join('')}</tbody></table>`
       : '<p class="empty">Every entry has its receipt.</p>'}
   </section>
   <section class="panel"><h2>The bank, month by month</h2>

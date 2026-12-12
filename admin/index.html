@@ -623,7 +623,7 @@ const AREAS = [['board', 'Board and calendar'], ['inventory', 'Inventory'], ['un
 const ACTS = [['costs', 'See what parts cost', 'Prices on parts and orders in the inventory'], ['grant', 'Give or take credits', 'On a garage’s page'],
   ['prices', 'Change prices', 'The credit packs Studio sells'], ['cancel', 'Cancel a Pro serial', 'A wrong serial, within 7 days'], ['licence', 'Answer and revoke licences', 'Issue, refuse, revoke and restore']];
 const PAGE_AREA = { units:'units', unit:'units', garages:'garages', garage:'garages', credits:'credits', pros:'pros', licences:'licences',
-  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money', mbill:'money', store:'store', theme:'store' };
+  board:'board', item:'board', calendar:'board', inventory:'inventory', part:'inventory', receive:'inventory', scan:'inventory', bin:'inventory', assemble:'inventory', team:'team', money:'money', mentry:'money', mcust:'money', morder:'money', mbill:'money', mrec:'money', store:'store', theme:'store' };
 const TAB_AREA = { board:'board', calendar:'board', inventory:'inventory', units:'units', garages:'garages', credits:'credits', pros:'pros', licences:'licences', money:'money', store:'store', team:'team' };
 let ACCESS = null;
 const isOwner = () => !!ACCESS?.owner;
@@ -678,7 +678,7 @@ function render() {
   const waiting = D.requests.filter(r => r.status === 'pending').length;
   $('nav.tabs a[href="#licences"]').innerHTML = `Licences${waiting ? ` <span class="count">${waiting}</span>` : ''}`;
   const v = $('#view');
-  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder, mbill, store:storeTab, theme:themePage };
+  const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder, mbill, mrec, store:storeTab, theme:themePage };
   const inv = ['inventory', 'part', 'receive', 'scan', 'bin', 'assemble'].includes(page);
   document.body.classList.toggle('invpage', inv); v.classList.toggle('inv', inv);
   const area = PAGE_AREA[page], ro = !!area && !canEdit(area);
@@ -2841,12 +2841,13 @@ const toAgree = '<span class="badge soon">TO AGREE</span>';
 async function loadMoney() {
   try {
     const soft = p => p.catch(() => []);          // the tables of Still owed, on a database that has them
-    const [accounts, partners, settings, entries, lines, months, customers, orders, links, bills, blinks] = await Promise.all([
+    const [accounts, partners, settings, entries, lines, months, customers, orders, links, bills, blinks, recs, rlinks] = await Promise.all([
       q(sb.from('money_accounts').select('*').order('code')), q(sb.from('money_partners').select('*').order('sort')),
       q(sb.from('money_settings').select('*').maybeSingle()), all('money_entries', 'id'), all('money_lines', 'id'), q(sb.from('money_months').select('*')),
       soft(all('money_customers', 'id')), soft(all('money_orders', 'id')), soft(all('money_order_entries', 'entry_id')),
-      soft(all('money_bills', 'id')), soft(all('money_bill_entries', 'entry_id'))]);
-    return moneyPrep({ accounts, partners, settings, entries, lines, months, customers, orders, links, bills, blinks });
+      soft(all('money_bills', 'id')), soft(all('money_bill_entries', 'entry_id')),
+      soft(all('money_recurring', 'id')), soft(all('money_recurring_entries', 'entry_id'))]);
+    return moneyPrep({ accounts, partners, settings, entries, lines, months, customers, orders, links, bills, blinks, recs, rlinks });
   } catch (e) { toast(`Couldn’t load the money: ${e.message}`, true); return null; }
 }
 function moneyPrep(m) {
@@ -2885,6 +2886,14 @@ function moneyPrep(m) {
   m.bills.forEach(b => { b.billed = r2(b.billed); b.paid = r2(b.paid); b.owed = r2(b.owed);
     b.status = b.billed < 0.005 && Math.abs(b.owed) < 0.005 ? 'cancelled' : b.owed < 0.005 ? 'paid' : b.paid > 0.005 ? 'part' : 'unpaid'; });
   m.bills.sort((a, b) => b.on_date.localeCompare(a.on_date) || b.id - a.id);
+  // recurring costs and the payments tied to them (a correction takes its payment off)
+  m.recs = (m.recs || []).map(r => ({ ...r, id:Number(r.id), amount:+r.amount, amount_orig:r.amount_orig == null ? null : +r.amount_orig, entries:[], paid:0, payments:0, last:null }));
+  m.recById = new Map(m.recs.map(r => [r.id, r]));
+  (m.rlinks || []).forEach(x => { const r = m.recById.get(Number(x.recurring_id)), e = m.byId.get(Number(x.entry_id)); if (!r || !e) return;
+    r.entries.push(e); e.rec = r; r.paid += e.kind === 'correction' ? -e.amount : e.amount;
+    if (e.kind !== 'correction' && !e.undone) { r.payments++; if (!r.last || e.on_date > r.last) r.last = e.on_date; } });
+  m.recs.forEach(r => { r.paid = r2(r.paid); r.monthly = r.every === 'month' ? r.amount : r.amount / 12; });
+  m.recs.sort((a, b) => (a.stopped - b.stopped) || String(a.next_due || '9999').localeCompare(String(b.next_due || '9999')) || a.vendor.localeCompare(b.vendor));
   m.settings = m.settings || {};
   m.months = (m.months || []).map(x => ({ ...x, statement:+x.statement, books:+x.books, ym:String(x.month).slice(0, 7) }));
   return m;
@@ -2971,18 +2980,18 @@ function mWearDue() {               // last month's equipment wear, if there is 
 }
 
 function mHead(sub) {
-  const subs = [['', 'Overview'], ['tx', 'Transactions'], ['owed', 'Still owed'], ['pay', 'To pay'], ['partners', 'Partners'], ['reports', 'Reports'], ['checks', 'Receipts and bank']];
-  const missing = M().entries.filter(needsReceipt).length, owing = M().orders.filter(o => o.owed > 0.005).length, toPay = M().bills.filter(b => b.owed > 0.005).length;
+  const subs = [['', 'Overview'], ['tx', 'Transactions'], ['owed', 'Still owed'], ['pay', 'To pay'], ['rec', 'Recurring'], ['partners', 'Partners'], ['reports', 'Reports'], ['checks', 'Receipts and bank']];
+  const missing = M().entries.filter(needsReceipt).length, owing = M().orders.filter(o => o.owed > 0.005).length, toPay = M().bills.filter(b => b.owed > 0.005).length, recDue = rDueSoon(7).length;
   return `<div class="tools" style="justify-content:space-between;align-items:flex-end">
       <div><h1>Money</h1><div class="dim" style="font-size:13px">Everything Ghost Electronics has put in, spent and earned, in QAR.</div></div>
       <div class="tools ro-hide"><a class="btn gold" href="#money/out">Money out</a><a class="btn" href="#money/in">Money in</a><a class="btn" href="#money/order">New order</a><a class="btn" href="#money/partner">Partner put in</a><a class="btn" href="#money/repay">Pay a partner</a><a class="btn" href="#money/journal">Between accounts</a></div>
     </div>
-    <nav class="mnav" aria-label="Money">${subs.map(([k, n]) => `<a href="#money${k ? '/' + k : ''}" ${sub === k ? 'aria-current="page"' : ''}>${n}${k === 'checks' && missing ? ` <span class="count">${missing}</span>` : k === 'owed' && owing ? ` <span class="count">${owing}</span>` : k === 'pay' && toPay ? ` <span class="count">${toPay}</span>` : ''}</a>`).join('')}</nav>`;
+    <nav class="mnav" aria-label="Money">${subs.map(([k, n]) => `<a href="#money${k ? '/' + k : ''}" ${sub === k ? 'aria-current="page"' : ''}>${n}${k === 'checks' && missing ? ` <span class="count">${missing}</span>` : k === 'owed' && owing ? ` <span class="count">${owing}</span>` : k === 'pay' && toPay ? ` <span class="count">${toPay}</span>` : k === 'rec' && recDue ? ` <span class="count">${recDue}</span>` : ''}</a>`).join('')}</nav>`;
 }
 
 function moneyTab(sub) {
   if (!M()) return '<h1>Money</h1><p class="panel">The money didn’t load. Try Refresh.</p>';
-  const views = { tx:moneyTx, owed:moneyOwed, pay:moneyToPay, order:moneyOrderForm, partners:moneyPartners, reports:moneyReports, checks:moneyChecks, out:() => moneyForm('out'), in:() => moneyForm('in'),
+  const views = { tx:moneyTx, owed:moneyOwed, pay:moneyToPay, rec:moneyRecurring, order:moneyOrderForm, partners:moneyPartners, reports:moneyReports, checks:moneyChecks, out:() => moneyForm('out'), in:() => moneyForm('in'),
     partner:() => moneyForm('partner'), repay:() => moneyForm('repay'), journal:() => moneyForm('journal') };
   if (views[sub]) return views[sub]();
   const E = M().entries, now = today().slice(0, 7);
@@ -3013,6 +3022,7 @@ function moneyTab(sub) {
   if (owedOrders.length) todo.push([`${owedOrders.length === 1 ? esc(mCust(owedOrders[0].customer)?.name || 'A customer') + ' still owes' : owedOrders.length + ' orders still owe'} ${qa(owedAll)}`, '#money/owed', 'Still owed']);
   const dueBills = M().bills.filter(b => b.owed > 0.005), dueAll = dueBills.reduce((n, b) => n + b.owed, 0);
   if (dueBills.length) todo.push([`${dueBills.length === 1 ? esc(dueBills[0].supplier) + ' is still owed' : dueBills.length + ' bills still need'} ${qa(dueAll)}`, '#money/pay', 'To pay']);
+  rDueSoon(7).forEach(r => todo.push([`${esc(r.vendor)}, ${esc(r.title)}: ${rDueText(r)} (about ${qa(r.amount)})`, `#mrec/${r.id}`, 'Record payment']));
   const wear = mWearDue();
   if (wear) todo.push([`Equipment wear for ${ymName(wear.ym)} isn’t recorded (${qa(wear.amount)})`, '#money/reports', 'Record it']);
   return `${mHead('')}
@@ -3714,6 +3724,151 @@ function mbill(arg) {
   </div>`;
 }
 
+// ---------- recurring: what is paid every month or year (migrations/20261212120000_money_recurring.sql, README "Recurring") ----------
+// A recurring cost is a reminder, not money. Recording a payment is money out with the card's real QAR charge, tied to
+// the cost, and moves its next due date on one period. Nothing is posted by itself.
+const rDays = r => r.next_due ? Math.round((new Date(r.next_due) - new Date(today())) / 864e5) : null;
+const rDueText = r => { const d = rDays(r); return d == null ? 'no due date' : d < 0 ? `${-d} ${d === -1 ? 'day' : 'days'} overdue` : d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : d < 60 ? `due in ${d} days` : `due in ${Math.round(d / 30.4)} months`; };
+const rDueSoon = n => (M().recs || []).filter(r => !r.stopped && r.next_due && rDays(r) <= n);
+const rBadge = r => r.stopped ? '<span class="badge cancelled">STOPPED</span>' : rDays(r) != null && rDays(r) < 0 ? '<span class="badge soon">OVERDUE</span>'
+  : rDays(r) != null && rDays(r) <= 7 ? '<span class="badge soon">DUE SOON</span>' : '';
+const rPayer = id => M().partners.some(p => p.id === id) ? `${esc(pName(id))}’s card` : esc(mAcct(id || '1000').name);
+const rEvery = r => r.every === 'month' ? 'Monthly' : 'Yearly';
+const rOwn = r => r.currency !== 'QAR' && r.amount_orig ? `${esc(r.currency)} ${qa(r.amount_orig)}` : '';
+let recNew = false;
+
+function rForm(r) {
+  const cats = M().accounts.filter(a => a.active && ['stock', 'equipment', 'expense'].includes(a.kind) && a.code !== '6600');
+  const cat0 = r?.category || (M().acct.has('6100') ? '6100' : cats[0]?.code), cur0 = r?.currency || 'QAR', by0 = r?.paid_by || 'khalid';
+  return `<div class="form">
+    <label>Who is paid<input id="rVendor" value="${esc(r?.vendor || '')}" placeholder="Hostinger"></label>
+    <label>What for<input id="rTitle" value="${esc(r?.title || '')}" placeholder="VPS hosting, KVM 1"></label>
+    <label>Every<select id="rEvery"><option value="month" ${r?.every !== 'year' ? 'selected' : ''}>Month</option><option value="year" ${r?.every === 'year' ? 'selected' : ''}>Year</option></select></label>
+    <label>Next due<input type="date" id="rDue" value="${esc(r?.next_due || '')}"></label>
+    <label>Usually costs, QAR<input id="rAmt" inputmode="decimal" class="num" value="${r ? r.amount.toFixed(2) : ''}" placeholder="72.50"></label>
+    <label>Its own currency<select id="rCur">${MCUR.map(c => `<option ${c === cur0 ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <label id="rOrigL" ${cur0 === 'QAR' ? 'hidden' : ''}>Price in it<input id="rOrig" inputmode="decimal" class="num" value="${r?.amount_orig != null ? r.amount_orig.toFixed(2) : ''}" placeholder="19.00"></label>
+    <label>Counts as<select id="rCat">${cats.map(a => `<option value="${a.code}" ${a.code === cat0 ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label>Usually paid from<select id="rBy">${M().partners.map(p => `<option value="${p.id}" ${p.id === by0 ? 'selected' : ''}>${esc(p.name)}’s own money</option>`).join('')}${mOf('cash').map(a => `<option value="${a.code}" ${a.code === by0 ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label class="full">Note<input id="rNote" value="${esc(r?.note || '')}" placeholder="What it's for, the account, how to cancel it"></label></div>`;
+}
+function rFormWire() {
+  $('#rCur')?.addEventListener('change', () => { $('#rOrigL').hidden = $('#rCur').value === 'QAR'; });
+}
+const rFormValues = () => ({ vendor:$('#rVendor').value, title:$('#rTitle').value, every:$('#rEvery').value, next_due:$('#rDue').value, amount:$('#rAmt').value,
+  currency:$('#rCur').value, amount_orig:$('#rCur').value === 'QAR' ? '' : $('#rOrig').value, category:$('#rCat').value, paid_by:$('#rBy').value, note:$('#rNote').value });
+
+function moneyRecurring() {
+  const R = M().recs || [], on = R.filter(r => !r.stopped), off = R.filter(r => r.stopped);
+  const month = on.reduce((n, r) => n + r.monthly, 0), soon = on.filter(r => r.next_due && rDays(r) <= 30), soonT = soon.reduce((n, r) => n + r.amount, 0);
+  const late = on.filter(r => r.next_due && rDays(r) < 0);
+  setTimeout(() => {
+    $('#rNewBtn')?.addEventListener('click', () => { recNew = !recNew; redraw(); });
+    rFormWire();
+    $('#rCreate')?.addEventListener('click', async ev => { ev.target.disabled = true;
+      const id = await writeMoney(sb.rpc('money_recurring_save', { p:rFormValues() }), 'Recurring cost added');
+      ev.target.disabled = false; if (id) { recNew = false; location.hash = `#mrec/${id}`; } });
+  });
+  const row = r => `<tr class="go ${r.stopped ? 'mgone' : ''}" data-href="#mrec/${r.id}"><td class="wrap">${esc(r.vendor)}<small class="msub">${esc(r.title)}</small></td>
+    <td>${rEvery(r)}</td><td class="r num">${qa(r.amount)}${rOwn(r) ? `<small class="msub">${rOwn(r)}</small>` : ''}</td><td class="r num">${qa(r.monthly)}</td>
+    <td>${r.stopped ? '<span class="dim">stopped</span>' : r.next_due ? `${esc(r.next_due)}<small class="msub">${rDueText(r)}</small>` : '<span class="dim">not set</span>'}</td>
+    <td class="dim">${r.last ? esc(r.last) : 'never'}</td><td class="dim">${rPayer(r.paid_by)}</td><td>${rBadge(r)}</td></tr>`;
+  const head = '<thead><tr><th>Who and what</th><th>Every</th><th class="r">Usually</th><th class="r">A month</th><th>Next due</th><th>Last paid</th><th>Paid from</th><th></th></tr></thead>';
+  return `${mHead('rec')}
+  <div class="tiles">
+    <div class="tile"><span>A month</span><b>${qa0(month)}</b><i>monthly costs, and a twelfth of the yearly ones</i></div>
+    <div class="tile"><span>A year</span><b>${qa0(month * 12)}</b><i>${on.length} ${on.length === 1 ? 'cost' : 'costs'} running</i></div>
+    <div class="tile"><span>Due in 30 days</span><b style="color:${late.length ? 'var(--warn)' : 'inherit'}">${qa0(soonT)}</b><i>${soon.length ? `${soon.length} ${soon.length === 1 ? 'payment' : 'payments'}${late.length ? `, ${late.length} overdue` : ''}` : 'nothing due'}</i></div>
+  </div>
+  <div class="tools" style="justify-content:space-between"><h2 style="margin:0">Recurring costs</h2>
+    <button class="btn ${recNew ? '' : 'gold'} ro-hide" id="rNewBtn" type="button">${recNew ? 'Close' : 'New recurring cost'}</button></div>
+  ${recNew ? `<section class="panel"><h2>New recurring cost</h2>${rForm(null)}
+    <p class="dim" style="font-size:12.5px;margin:10px 0 0">Nothing is paid by adding it. Record each payment on its page with what the card really charged.</p>
+    <div class="tools" style="margin-top:12px"><button class="btn gold" id="rCreate" type="button">Add it</button></div></section>` : ''}
+  ${on.length ? `<div class="tablewrap"><table>${head}<tbody>${on.map(row).join('')}</tbody></table></div>`
+    : '<p class="panel empty">No recurring costs yet. Add each subscription, rent or plan the company pays every month or every year.</p>'}
+  ${off.length ? `<h2>Stopped</h2><div class="tablewrap"><table>${head}<tbody>${off.map(row).join('')}</tbody></table></div>` : ''}
+  <p class="dim" style="font-size:12.5px;margin:0">A month adds each monthly cost and a twelfth of each yearly one, at what they usually cost. A payment is recorded as money out like any other and moves the next due date on by a month or a year.</p>`;
+}
+
+// ---------- one recurring cost ----------
+function mrec(arg) {
+  if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
+  const r = M().recById?.get(Number(arg));
+  if (!r) return `<p class="panel">No recurring cost ${esc(arg)}. <a href="#money/rec">Recurring</a></p>`;
+  const S = M().settings, parts = M().partners, cash = mOf('cash');
+  const es = [...r.entries].sort((a, c) => c.on_date.localeCompare(a.on_date) || c.id - a.id);
+  const tie = M().entries.filter(e => e.kind === 'out' && mLive(e) && !e.rec && !e.bill)
+    .sort((a, c) => (c.vendor.toLowerCase().includes(r.vendor.toLowerCase().split(' ')[0]) - a.vendor.toLowerCase().includes(r.vendor.toLowerCase().split(' ')[0])) || c.on_date.localeCompare(a.on_date)).slice(0, 60);
+  const period = d => { const x = new Date(d); return r.every === 'month' ? `${MONTHS[x.getMonth()]} ${x.getFullYear()}` : `${x.getFullYear()}–${x.getFullYear() + 1}`; };
+  setTimeout(() => {
+    rFormWire();
+    const from = () => $('#qFrom')?.value || '', isPartner = () => parts.some(p => p.id === from());
+    const sync = () => { if ($('#qSetL')) $('#qSetL').hidden = !isPartner(); };
+    $('#qFrom')?.addEventListener('change', sync); sync();
+    $('#qSave')?.addEventListener('click', async ev => {
+      const amt = parseFloat($('#qAmt').value);
+      if (!(amt > 0)) return toast('Type what the card charged, in QAR', true);
+      const file = $('#qFile')?.files?.[0];
+      if (file && file.size > 15e6) return toast('That file is over 15 MB', true);
+      ev.target.disabled = true;
+      const { data:id, error } = await sb.rpc('money_recurring_pay', { p:{ recurring:r.id, amount:amt, date:$('#qDate').value, title:$('#qTitle').value, paid_by:from(),
+        settle:isPartner() ? $('#qSet').value : '', amount_orig:$('#qOrig')?.value || '', ref:$('#qRef').value, note:$('#qNote').value } });
+      if (error) { ev.target.disabled = false; return toast(error.message, true); }
+      let note = 'Payment recorded';
+      if (file) note = (await mUpload(id, file)) ? 'Payment recorded with its receipt' : 'Payment recorded, but the receipt didn’t upload: add it on the entry’s page';
+      D.money = await loadMoney(); toast(note); rerender();
+    });
+    $('#rSave')?.addEventListener('click', async ev => { ev.target.disabled = true;
+      const ok = await writeMoney(sb.rpc('money_recurring_save', { p:{ id:r.id, ...rFormValues() } }), 'Saved');
+      ev.target.disabled = false; if (ok) rerender(); });
+    $('#rStop')?.addEventListener('click', async () => {
+      if (!r.stopped && !confirm(`Stop “${r.title}”? It stays here under Stopped with its payments, and isn’t counted or reminded any more.`)) return;
+      if (await writeMoney(sb.rpc('money_recurring_save', { p:{ id:r.id, ...rFormValues(), stopped:!r.stopped } }), r.stopped ? 'Started again' : 'Stopped')) rerender(); });
+    $('#rTie')?.addEventListener('click', async () => { const id = $('#rTieSel').value; if (!id) return;
+      if (await writeMoney(sb.rpc('money_recurring_link', { p_recurring:r.id, p_entry:Number(id) }), 'Tied to it')) rerender(); });
+  });
+  const due0 = r.next_due && r.next_due <= today() ? r.next_due : today();
+  return `<a class="back" href="#money/rec">← Recurring</a>
+  <h1>${esc(r.vendor)}, ${esc(r.title)} ${rBadge(r)}</h1>
+  <div class="tiles">
+    <div class="tile"><span>Usually</span><b>${qa(r.amount)}</b><i>QAR ${r.every === 'month' ? 'a month' : 'a year'}${rOwn(r) ? ` · ${rOwn(r)}` : ''}</i></div>
+    <div class="tile"><span>Next due</span><b style="color:${rDays(r) != null && rDays(r) < 0 && !r.stopped ? 'var(--warn)' : 'inherit'}">${r.stopped ? '—' : esc(r.next_due || '—')}</b><i>${r.stopped ? 'stopped' : rDueText(r)}</i></div>
+    <div class="tile"><span>Paid so far</span><b>${qa(r.paid)}</b><i>${r.payments} ${r.payments === 1 ? 'payment' : 'payments'}${r.last ? `, last ${esc(r.last)}` : ''}</i></div>
+  </div>
+  <div class="two">
+    <section class="panel"><h2>Payments</h2>
+      ${es.length ? `<div style="overflow-x:auto"><table><tbody>${es.map(e => `<tr class="go ${mLive(e) ? '' : 'mgone'}" data-href="#mentry/${e.id}"><td class="dim">${esc(e.on_date)}</td>
+        <td class="wrap">${e.kind === 'correction' ? 'Correction' : esc(e.title)}${e.undone ? ' <span class="badge cancelled">UNDONE</span>' : ''}
+          <small class="msub">${[mWho(e).text, mReceipt(e).includes('MISSING') ? 'no receipt' : ''].filter(Boolean).join(' · ')}</small></td>
+        <td class="r num">${e.kind === 'correction' ? '−' : ''}${qa(e.amount)}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="empty">No payments yet.</p>'}
+      ${!r.stopped ? `<div class="ro-hide" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><h2>Record a payment</h2>
+        <div class="form"><label>Charged, QAR<input id="qAmt" inputmode="decimal" class="num" style="font-size:17px" placeholder="${qa(r.amount)}"></label>
+          ${r.currency !== 'QAR' ? `<label>In ${esc(r.currency)}<input id="qOrig" inputmode="decimal" class="num" value="${r.amount_orig != null ? r.amount_orig.toFixed(2) : ''}"></label>` : ''}
+          <label>Date<input type="date" id="qDate" value="${due0}" max="${today()}"></label>
+          <label>Paid from<select id="qFrom">${parts.map(p => `<option value="${p.id}" ${p.id === r.paid_by ? 'selected' : ''}>${esc(p.name)}’s own money</option>`).join('')}${cash.map(a => `<option value="${a.code}" ${a.code === r.paid_by ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+          <label id="qSetL" hidden>So the company<select id="qSet"><option value="loan" ${S.card_default !== 'capital' ? 'selected' : ''}>pays it back later (a loan)</option><option value="capital" ${S.card_default === 'capital' ? 'selected' : ''}>counts it as capital</option></select></label>
+          <label class="full">What for<input id="qTitle" value="${esc(`${r.title}, ${period(r.next_due || today())}`)}"></label>
+          <label>Invoice number<input id="qRef"></label>
+          <label>Receipt<input type="file" id="qFile" accept="image/*,application/pdf"></label>
+          <label class="full">Note<input id="qNote"></label></div>
+        <div class="tools" style="margin-top:12px"><button class="btn gold" id="qSave" type="button">Record the payment</button>
+          <span class="dim" style="font-size:12.5px">The next due date moves on ${r.every === 'month' ? 'a month' : 'a year'}.</span></div></div>` : ''}
+      ${tie.length ? `<div class="ro-hide" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><h2>Tie an earlier entry to it</h2>
+        <div class="tools"><select id="rTieSel" style="max-width:100%"><option value="">An entry already in the books…</option>${tie.map(e => `<option value="${e.id}">${esc(e.on_date)} · ${esc(e.vendor || '')} · ${esc(e.title)} · ${qa(e.amount)}</option>`).join('')}</select>
+          <button class="btn" id="rTie" type="button">Tie it</button></div>
+        <p class="dim" style="font-size:12.5px;margin:8px 0 0">For a payment recorded before this cost was added. The next due date doesn’t move.</p></div>` : ''}
+    </section>
+    <section class="panel"><h2>The cost</h2>${rForm(r)}
+      <dl class="kv" style="margin-top:12px"><dt>Added</dt><dd>${when(r.created_at)} by ${who(r.by, false)}</dd></dl>
+      <div class="tools ro-hide" style="margin-top:14px"><button class="btn" id="rSave" type="button">Save</button>
+        ${canEdit('money') ? `<button class="btn ${r.stopped ? '' : 'danger'}" id="rStop" type="button">${r.stopped ? 'Start it again' : 'Stop it'}</button>` : ''}</div>
+      <p class="dim" style="font-size:12.5px;margin:10px 0 0">Changing it changes only what’s expected; payments already recorded stay as they are.</p>
+    </section>
+  </div>`;
+}
+
 // ---------- one entry ----------
 function mentry(arg) {
   if (!M()) return '<p class="panel">The money didn’t load. Try Refresh.</p>';
@@ -3752,6 +3907,7 @@ function mentry(arg) {
         <dt>Category</dt><dd>${esc(mCategory(e))}</dd>
         ${w.text ? `<dt>Money</dt><dd>${w.text}${w.sub ? ` · ${w.sub}` : ''}</dd>` : ''}
         ${e.inv_order ? `<dt>Inventory</dt><dd><a href="#inventory/orders">Order ${e.inv_order}</a></dd>` : ''}
+        ${e.rec ? `<dt>Recurring</dt><dd><a href="#mrec/${e.rec.id}">${esc(e.rec.vendor)}, ${esc(e.rec.title)}</a> · every ${e.rec.every}</dd>` : ''}
         ${e.bill ? `<dt>Bill</dt><dd><a href="#mbill/${e.bill.id}">${esc(e.bill.title)}</a> · ${esc(e.bill.supplier)}</dd>` : ''}
         ${e.order ? `<dt>Order</dt><dd><a href="#morder/${e.order.id}" class="mono">${esc(e.order.no)}</a> · ${esc(mCust(e.order.customer)?.name || '')}</dd>`
           : e.ref ? `<dt>Reference</dt><dd class="mono">${esc(e.ref)}</dd>` : ''}

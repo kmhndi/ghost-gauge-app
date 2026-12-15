@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.112",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.112-b3.bin",
+            "version": "1.0.113",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.113-b3.bin",
             "bytes": 7782792,
-            "sha256": "27dd0c4cff1d937bf4c8c61169613978d8d071d41950487a4ca3ad4fb4392775",
+            "sha256": "cf12dfdf699f02cdd4a447776a3ae1b14d9fa377e8fae121df69d9a594f749a5",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "Your garage can give the Pro its own startup video, made in Ghost Studio 0.10.10. It plays after the Ghost logo.",
-            "published": "2026-12-15"
+            "notes": "After new screens are installed, the app no longer waits at Back on Bluetooth.",
+            "published": "2026-12-16"
           }
         }
       }

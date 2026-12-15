@@ -90,14 +90,14 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.104",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.104-b3.bin",
-            "bytes": 7772200,
-            "sha256": "77120555438db54b2319381ede55652fb38d8e7fc2d20c54308f20b88df53ff4",
+            "version": "1.0.112",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.112-b3.bin",
+            "bytes": 7782792,
+            "sha256": "27dd0c4cff1d937bf4c8c61169613978d8d071d41950487a4ca3ad4fb4392775",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "The T113 Pro's system only (`products/pro/t113`). Loaded on GE-P-000010 the same day (`load_blank.py`, its ESP32 still 1.0.102): the owner saw the small text and the one-pixel lines sharp.",
+            "notes": "Your garage can give the Pro its own startup video, made in Ghost Studio 0.10.10. It plays after the Ghost logo.",
             "published": "2026-12-15"
           }
         }

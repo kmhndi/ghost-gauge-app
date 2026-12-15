@@ -90,14 +90,14 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.113",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.113-b3.bin",
-            "bytes": 7782792,
-            "sha256": "cf12dfdf699f02cdd4a447776a3ae1b14d9fa377e8fae121df69d9a594f749a5",
+            "version": "1.0.114",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.114-b3.bin",
+            "bytes": 7782800,
+            "sha256": "d4e0dbd88502bcc05e9b40acd0535eefc8b3156d1e27a5807a0e30c2da20d1a8",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "After new screens are installed, the app no longer waits at Back on Bluetooth.",
+            "notes": "The Ghost logo plays from its start when the Pro has a startup video.",
             "published": "2026-12-16"
           }
         }

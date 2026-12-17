@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.114",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.114-b3.bin",
-            "bytes": 7782800,
-            "sha256": "d4e0dbd88502bcc05e9b40acd0535eefc8b3156d1e27a5807a0e30c2da20d1a8",
+            "version": "1.0.119",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.119-b3.bin",
+            "bytes": 7810520,
+            "sha256": "6a2ad99a5c5aff6f605ad5903e9715cf305a8ac2cf839fedfdd9256bf36199ed",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "The Ghost logo plays from its start when the Pro has a startup video.",
-            "published": "2026-12-16"
+            "notes": "The Ghost logo comes up at once at a start, the mini map's satellite tiles from the microSD card move smoothly, and installing screens over the cable sends a damaged piece again (with Ghost Studio 0.10.14).",
+            "published": "2026-12-17"
           }
         }
       }

@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.119",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.119-b3.bin",
-            "bytes": 7810520,
-            "sha256": "6a2ad99a5c5aff6f605ad5903e9715cf305a8ac2cf839fedfdd9256bf36199ed",
+            "version": "1.0.120",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.120-b3.bin",
+            "bytes": 7813360,
+            "sha256": "497d19e4899ed2a8a22391062dd979be92056eac5d1624525d34ee0260e9ecb1",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "The Ghost logo comes up at once at a start, the mini map's satellite tiles from the microSD card move smoothly, and installing screens over the cable sends a damaged piece again (with Ghost Studio 0.10.14).",
-            "published": "2026-12-17"
+            "notes": "The Pro's display system can now be updated at the factory over its USB socket.",
+            "published": "2026-12-18"
           }
         }
       }

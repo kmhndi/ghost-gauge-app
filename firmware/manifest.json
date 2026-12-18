@@ -90,14 +90,14 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.120",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.120-b3.bin",
-            "bytes": 7813360,
-            "sha256": "497d19e4899ed2a8a22391062dd979be92056eac5d1624525d34ee0260e9ecb1",
+            "version": "1.0.121",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.121-b3.bin",
+            "bytes": 7877624,
+            "sha256": "991f622ecc9c1d2f8977e041eb907430c89c662f3dfdaa96c4f543723526572e",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "The Pro's display system can now be updated at the factory over its USB socket.",
+            "notes": "The 2019 X3's oil lamp and check engine light read right, Studio 0.10.15's new parts drawn, and on the T113 Pro every ride recorded on its card.",
             "published": "2026-12-18"
           }
         }

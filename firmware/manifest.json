@@ -77,15 +77,15 @@
             "published": "2026-11-29"
           },
           "stable": {
-            "version": "1.0.101",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.101-b2.bin",
-            "bytes": 1876792,
-            "sha256": "5d964caa69fd8fa406168c5f8cb9aff6ea7885d52baf552af7d9642bc66f8ce6",
+            "version": "1.0.121",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.121-b2.bin",
+            "bytes": 2017272,
+            "sha256": "714b270169f6edff89f7ba06305508f8e0e58214a0c1a96a0bf238f12396dc02",
             "minApp": "1.16",
             "hw": 2,
             "product": "pro",
-            "notes": "Pictures on the Pro's screens fit in less memory. Compiled for both Pro boards; not flashed or run on a board.",
-            "published": "2026-11-29"
+            "notes": "T113 Pro: both halves (the display program and the ESP32's firmware). Checked on the Mac",
+            "published": "2026-12-18"
           }
         },
         "3": {

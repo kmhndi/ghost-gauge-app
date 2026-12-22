@@ -105,12 +105,13 @@ h2 { font-size: clamp(22px, 3.6vw, 36px); line-height: 1.1; letter-spacing: .04e
 .seg button { appearance: none; border: 0; background: none; color: var(--dim); font: 700 11px/1 var(--readout); letter-spacing: 2px; text-transform: uppercase; padding: 10px 14px; border-radius: 10px; cursor: pointer; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--gold); color: #000; }
-.thumbs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .thumbs button { appearance: none; padding: 0; background: #000; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; cursor: pointer; opacity: .55; transition: opacity .15s ease-out; }
 .thumbs button:hover { opacity: .85; }
 .thumbs button[aria-pressed="true"] { opacity: 1; border-color: var(--ink); }
 .thumbs img { width: 100%; }
-@media (max-width: 720px) { .thumbs { display: flex; overflow-x: auto; padding-bottom: 6px; } .thumbs button { flex: 0 0 104px; } }
+.thumbs span { display: block; padding: 10px 4px; border-top: 1px solid var(--edge); color: var(--ink); text-align: center; }
+@media (max-width: 720px) { .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---- app ---- */
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 5vw, 64px); align-items: center; }
@@ -233,16 +234,15 @@ footer .legal a:hover { color: var(--ink); }
     <div class="head">
       <div class="txt">
         <h2>Screens</h2>
-        <p class="lede">Plain numbers, big enough to read at speed.</p>
+        <p class="lede">Dials or plain numbers. Pick your look.</p>
       </div>
       <div class="seg" role="group" aria-label="Show the screens">
         <button type="button" id="st-cruise" data-state="cruise" aria-pressed="true">Night</button>
         <button type="button" id="st-pull" data-state="pull" aria-pressed="false">Limit</button>
-        <button type="button" id="st-day" data-state="day" aria-pressed="false">Day</button>
       </div>
     </div>
     <div class="panel glass">
-      <img id="screen" src="media/screens/strip-cruise.png" width="800" height="480" alt="The Strip screen on the Pro.">
+      <img id="screen" src="media/screens/motec-cruise.png" width="800" height="480" alt="The MoTeC screen on the Pro.">
     </div>
     <div class="thumbs" id="thumbs" role="group" aria-label="Pick a screen"></div>
   </section>
@@ -304,18 +304,20 @@ footer .legal a:hover { color: var(--ink); }
   addEventListener('resize', count);
   count();
 
-  // The screens: seven, each as the Pro draws it by night, at its limits and by day.
-  var names = { strip: 'Strip', cruise: 'Cruise', trail: 'Trail', glance: 'Glance', boost: 'Boost', six: 'Six', belt: 'Belt' };
-  var ids = Object.keys(names), state = 'cruise', pick = 'strip';
+  // The screens: four, each as the Pro draws it by night and at its limits.
+  var names = { motec: 'MoTeC', vtc: 'VTC', ghost1: 'Ghost 1', ghost2: 'Ghost 2' };
+  var ids = Object.keys(names), state = 'cruise', pick = 'motec';
   var big = document.getElementById('screen'), thumbs = document.getElementById('thumbs');
   var src = function (id) { return 'media/screens/' + id + '-' + state + '.png'; };
   ids.forEach(function (id) {
     var b = document.createElement('button');
     b.type = 'button'; b.id = 'sc-' + id; b.dataset.id = id;
-    b.setAttribute('aria-label', names[id]);
     var im = document.createElement('img');
     im.width = 800; im.height = 480; im.alt = ''; im.loading = 'lazy';
     b.appendChild(im);
+    var cap = document.createElement('span');
+    cap.className = 'cap'; cap.textContent = names[id];
+    b.appendChild(cap);
     b.addEventListener('click', function () { pick = id; show(); });
     thumbs.appendChild(b);
   });

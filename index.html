@@ -186,6 +186,10 @@ footer .legal a:hover { color: var(--ink); }
       </div>
     </div>
     <div class="panel glass">
+      <video id="motec" src="media/motec-pulls.mp4" poster="media/motec-pulls.jpg" width="800" height="480" muted loop playsinline preload="metadata" aria-label="The MoTeC screen on the Pro through two hard pulls: the rev band filling to red, CHANGE GEAR NOW across the middle, boost past 22 psi, the 0-60 and 0-100 times counting, speed climbing to 144 km/h, then braking to a stop."></video>
+    </div>
+    <p class="cap">The MoTeC screen through two hard pulls, drawn by the Pro's own renderer</p>
+    <div class="panel glass">
       <video id="pull" src="media/hpg-pulls.mp4" poster="media/hpg-pulls.jpg" width="800" height="480" muted loop playsinline preload="metadata" aria-label="HPG's own screen on the Pro through two hard pulls: rpm to the limiter with the rev blocks flashing red, boost past 22 psi, speed climbing to 144 km/h, then braking to a stop."></video>
     </div>
     <p class="cap">HPG's own screen through two hard pulls, drawn by the Pro's own renderer</p>
@@ -347,9 +351,9 @@ footer .legal a:hover { color: var(--ink); }
   });
 
 
-  // The two recordings play by themselves, muted; with Reduce Motion they wait for a tap.
+  // The recordings play by themselves, muted; with Reduce Motion they wait for a tap.
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  ['pull', 'dash'].forEach(function (id) {
+  ['motec', 'pull', 'dash'].forEach(function (id) {
     var v = document.getElementById(id);
     v.addEventListener('error', function () {       // no video here: its first frame stands in
       var im = new Image();

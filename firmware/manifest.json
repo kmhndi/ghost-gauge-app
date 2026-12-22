@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.121",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.121-b3.bin",
-            "bytes": 7877624,
-            "sha256": "991f622ecc9c1d2f8977e041eb907430c89c662f3dfdaa96c4f543723526572e",
+            "version": "1.0.125",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.125-b3.bin",
+            "bytes": 7907120,
+            "sha256": "67705a2358865874daf0a0997b77d84f960c27ea25fb5b10fb675dd0a6cf8fa0",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "The 2019 X3's oil lamp and check engine light read right, Studio 0.10.15's new parts drawn, and on the T113 Pro every ride recorded on its card.",
-            "published": "2026-12-18"
+            "notes": "Rev blocks in six styles with your own colours and limits, a button menu, and the fuel gauge set by filling in steps.",
+            "published": "2026-12-22"
           }
         }
       }

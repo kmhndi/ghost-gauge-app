@@ -239,6 +239,7 @@ footer .legal a:hover { color: var(--ink); }
       <div class="seg" role="group" aria-label="Show the screens">
         <button type="button" id="st-cruise" data-state="cruise" aria-pressed="true">Night</button>
         <button type="button" id="st-pull" data-state="pull" aria-pressed="false">Limit</button>
+        <button type="button" id="st-day" data-state="day" aria-pressed="false">Day</button>
       </div>
     </div>
     <div class="panel glass">
@@ -304,7 +305,7 @@ footer .legal a:hover { color: var(--ink); }
   addEventListener('resize', count);
   count();
 
-  // The screens: four, each as the Pro draws it by night and at its limits.
+  // The screens: four, each as the Pro draws it by night, at its limits and by day.
   var names = { motec: 'MoTeC', vtc: 'VTC', ghost1: 'Ghost 1', ghost2: 'Ghost 2' };
   var ids = Object.keys(names), state = 'cruise', pick = 'motec';
   var big = document.getElementById('screen'), thumbs = document.getElementById('thumbs');

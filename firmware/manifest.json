@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.125",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.125-b3.bin",
-            "bytes": 7907120,
-            "sha256": "67705a2358865874daf0a0997b77d84f960c27ea25fb5b10fb675dd0a6cf8fa0",
+            "version": "1.0.134",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.134-b3.bin",
+            "bytes": 7944688,
+            "sha256": "91f6c534b646f1bb79c31d92e5230ec3be9daca2b1cb8a69a5c629feb6d4028e",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "Rev blocks in six styles with your own colours and limits, a button menu, and the fuel gauge set by filling in steps.",
-            "published": "2026-12-22"
+            "notes": "Smoother screens: dials and maps move at up to 60 frames a second, with far shorter pauses at the rev limiter. Later updates are much smaller.",
+            "published": "2026-12-24"
           }
         }
       }

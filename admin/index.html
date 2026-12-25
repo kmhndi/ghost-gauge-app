@@ -100,6 +100,15 @@ ol.timeline time { color: var(--dim); font-size: 12.5px; }
 ol.timeline .what { overflow-wrap: anywhere; }
 ol.timeline .what b { font-weight: 600; }
 .back { color: var(--dim); text-decoration: none; font-size: 13px; }
+.att { margin-bottom: 14px; }
+.att ul { list-style: none; margin: 0; padding: 0; }
+.att li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.att li:first-child { border-top: 0; }
+.att .k { color: var(--dim); font-size: 12px; } .att .now .k { color: var(--bad); font-weight: 600; }
+.att b { font-weight: 600; overflow-wrap: anywhere; } .att .s { display: block; color: var(--dim); font-size: 12.5px; }
+.att .warnline { color: var(--warn); margin: 0 0 8px; }
+.att .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 560px) { .att li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; } .att .k { grid-column: 1 / -1; } }
 .count { display: inline-block; min-width: 18px; padding: 1px 6px; border-radius: 9px; background: var(--gold); color: #111; font-size: 11px; font-weight: 700; text-align: center; }
 .badge.revoked { color: var(--bad); }
 .req { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -677,6 +686,8 @@ function render() {
   document.querySelectorAll('nav.tabs a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
   const waiting = D.requests.filter(r => r.status === 'pending').length;
   $('nav.tabs a[href="#licences"]').innerHTML = `Licences${waiting ? ` <span class="count">${waiting}</span>` : ''}`;
+  const urgent = attention().rows.reduce((n, r) => n + (r.n ?? +r.now), 0);
+  $('nav.tabs a[href="#overview"]').innerHTML = `Overview${urgent ? ` <span class="count">${urgent}</span>` : ''}`;
   const v = $('#view');
   const views = { overview, units, unit, garages, garage, credits, pros, licences, board, item, calendar, inventory, part, receive, scan, bin:binPage, assemble, team, money:moneyTab, mentry, mcust, morder, mbill, mrec, store:storeTab, theme:themePage };
   const inv = ['inventory', 'part', 'receive', 'scan', 'bin', 'assemble'].includes(page);
@@ -699,6 +710,52 @@ function render() {
   window.scrollTo(0, 0);
 }
 
+// ---------- needs attention: what is due, late, running low or waiting for an answer (README "Needs attention") ----------
+// Worked out from what the page has just loaded, so it is only ever as old as the page, and only from the sections this
+// person may see. `now` is late or already stopping something; the rest is coming up. A row goes away when its cause does.
+const ATT = { recurring:14, licence:30, order:30, max:6 };    // days ahead, days ahead and back, days waited, rows of one kind
+const attDays = v => Math.round((new Date(day(v)) - new Date(today())) / 864e5);     // whole Doha days from today, negative once past
+const attAgo = v => { const d = -attDays(v); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+function attention() {
+  const out = [];
+  const add = (list, more) => { list.sort((a, b) => b.now - a.now); out.push(...list.slice(0, ATT.max));
+    if (list.length > ATT.max) out.push({ now:list.slice(ATT.max).some(x => x.now), n:list.slice(ATT.max).filter(x => x.now).length, kind:list[0].kind, text:`${list.length - ATT.max} more like these`, sub:'', href:more, go:'See all' }); };
+  if (canSee('licences')) {
+    add(D.requests.filter(r => r.status === 'pending').map(r => ({ now:true, kind:'Licence', text:`${esc(r.garage)} is waiting for a licence`, sub:`asked ${attAgo(r.created_at)}`, href:'#licences', go:'Answer' })), '#licences');
+    // a licence that ran out counts for a month, unless the same laptop has a newer one
+    add(D.licences.filter(l => l.status === 'runs out soon' || l.status === 'ran out' && attDays(l.expires) >= -ATT.licence)
+      .filter(l => !D.licences.some(n => n !== l && n.gid === l.gid && n.code === l.code && n.status !== 'revoked' && new Date(n.expires) > new Date(l.expires)))
+      .map(l => { const d = attDays(l.expires), gone = l.status === 'ran out';
+        return { now:gone, kind:'Licence', text:`${esc(l.garage || D.gname[l.gid] || 'A garage')}’s Studio licence ${gone ? `ran out ${attAgo(l.expires)}` : d <= 0 ? 'runs out today' : `runs out in ${d} ${d === 1 ? 'day' : 'days'}`}`, sub:esc(l.host || ''), href:'#licences', go:'Open' }; }), '#licences');
+  }
+  if (canSee('money') && D.money) {
+    add(rDueSoon(ATT.recurring).map(r => ({ now:rDays(r) <= 0, kind:'Payment', text:`${esc(r.vendor)}: ${rDueText(r)}`, sub:`${esc(r.title)} · about ${qa(r.amount)} QAR`, href:`#mrec/${r.id}`, go:'Open' })), '#money/recurring');
+    add(M().bills.filter(b => b.owed > 0.005).map(b => ({ now:false, kind:'Bill', text:`${esc(b.supplier)} is still owed ${qa(b.owed)} QAR`, sub:`${esc(b.title)} · from ${esc(b.on_date)}`, href:`#mbill/${b.id}`, go:'Open' })), '#money/pay');
+    add(M().orders.filter(o => o.owed > 0.005).map(o => ({ now:false, kind:'Owed to us', text:`${esc(mCust(o.customer)?.name || 'A customer')} still owes ${qa(o.owed)} QAR`, sub:`${esc(o.no)} · ordered ${attAgo(o.on_date)}`, href:`#morder/${o.id}`, go:'Open' })), '#money/owed');
+  }
+  if (canSee('inventory') && D.inv) {
+    // what is on order counts as if it were here, so a part already bought again isn't asked for twice
+    add(live().filter(i => !isTool(i) && lvl(i) === 'crit' && (i.on_hand < 0 || i.on_hand + i.on_order < i.min_qty)).map(i => ({ now:i.on_hand <= 0, kind:'Stock',
+      text:i.on_hand < 0 ? `${esc(i.name)} is below zero: count it` : i.on_hand ? `${esc(i.name)}: ${perStr(i.on_hand, i.unit)} left` : `${esc(i.name)}: none left`,
+      sub:`minimum ${num(i.min_qty)}${i.unit === 'pcs' ? '' : ` ${uTag(i)}`}${i.on_order ? ` · ${num(i.on_order)} on order` : ''}`, href:`#part/${i.id}`, go:'Open' })), '#inventory/low');
+    const late = new Map();             // one row an order, however many parts are on it
+    I().orders.filter(o => o.status === 'open' && o.left > 0 && o.ordered_on && attDays(o.ordered_on) <= -ATT.order).forEach(o => late.set(o.order_id, [...(late.get(o.order_id) || []), o]));
+    add([...late.values()].map(ls => { const it = I().byId.get(ls[0].item_id);
+      return { now:false, kind:'Delivery', text:`${esc(ls[0].supplier || 'An')} order hasn’t all arrived`, sub:`${esc(it?.name || '')}${ls.length > 1 ? ` and ${ls.length - 1} more` : ''} · ordered ${attAgo(ls[0].ordered_on)}`, href:'#inventory/orders', go:'Open' }; }), '#inventory/orders');
+  }
+  // a section that didn't load must not read as nothing to do
+  const gone = [['money', 'Money', D.money], ['inventory', 'Inventory', D.inv]].filter(([a, , v]) => canSee(a) && !v).map(([, n]) => n);
+  return { rows:[...out.filter(x => x.now), ...out.filter(x => !x.now)], gone };
+}
+function attentionPanel() {
+  if (!['licences', 'money', 'inventory'].some(canSee)) return '';
+  const { rows, gone } = attention();
+  return `<section class="panel att"><h2>Needs attention</h2>
+    ${gone.length ? `<p class="warnline">${gone.join(' and ')} didn’t load, so this list isn’t complete. Try Refresh.</p>` : ''}
+    ${rows.length ? `<ul>${rows.map(r => `<li${r.now ? ' class="now"' : ''}><span class="k">${r.kind}</span><div><b>${r.text}</b>${r.now ? '<span class="sr"> (urgent)</span>' : ''}${r.sub ? `<span class="s">${r.sub}</span>` : ''}</div><a class="btn sm" href="${r.href}">${r.go}</a></li>`).join('')}</ul>`
+      : gone.length ? '' : '<p class="empty">Nothing right now.</p>'}</section>`;
+}
+
 function overview() {
   const u = D.units, by = p => u.filter(x => x.product === p).length;
   const pass = u.filter(x => x.result === 'PASS').length, fail = u.filter(x => x.result === 'FAIL').length;
@@ -710,6 +767,7 @@ function overview() {
     ...D.ledger.slice(0, 40).map(l => ({ at:l.at, html:`<a href="#garage/${esc(l.gid)}">${esc(D.gname[l.gid])}</a> ${signed(l.delta)} ${esc(l.kind)} credit${Math.abs(l.delta) === 1 ? '' : 's'} <span class="dim">· ${esc(l.reason)}${l.serial ? ' · ' + esc(l.serial) : ''}${l.note ? ' · ' + esc(l.note) : ''}</span>` })),
   ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 25);
   return `<h1>Overview</h1>
+  ${attentionPanel()}
   <div class="tiles">
     ${canSee('units') ? `<a class="tile" href="#units" style="text-decoration:none;color:inherit"><span>Units made</span><b>${u.length}</b><i>${by('gauge')} Gauge · ${by('pro')} Pro · ${by('nano')} Nano</i></a>
     <div class="tile"><span>Passed / failed</span><b>${pass} <span class="dim" style="font-size:18px">/ ${fail}</span></b><i>their last test</i></div>` : ''}

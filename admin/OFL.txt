@@ -23,6 +23,9 @@ Michroma (Michroma-Regular.ttf):
 Teko (Teko[wght].ttf):
   Copyright 2023 The Teko Project Authors (https://www.github.com/googlefonts/teko)
 
+Tajawal (Tajawal-Bold.ttf, the Arabic face of Ghost Studio and the Pro's renderer; not in the gauge's bitmap fonts):
+  (c) 2017 by Boutros International. All rights reserved.
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://scripts.sil.org/OFL

@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.134",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.134-b3.bin",
-            "bytes": 7944688,
-            "sha256": "91f6c534b646f1bb79c31d92e5230ec3be9daca2b1cb8a69a5c629feb6d4028e",
+            "version": "1.0.136",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.136-b3.bin",
+            "bytes": 8273066,
+            "sha256": "2f998e40616f43a70052707c4f5de3a3e9db82458f7ca714b06cce2a1b4ec32f",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "Smoother screens: dials and maps move at up to 60 frames a second, with far shorter pauses at the rev limiter. Later updates are much smaller.",
-            "published": "2026-12-24"
+            "notes": "Fixes screens whose black came up red, green or blue at some starts. If the Pro is still on the old version after the update, run it once more.",
+            "published": "2026-12-27"
           }
         }
       }

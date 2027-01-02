@@ -90,15 +90,15 @@
         },
         "3": {
           "stable": {
-            "version": "1.0.136",
-            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.136-b3.bin",
+            "version": "1.0.137",
+            "url": "https://ghost.com.qa/firmware/ghost-gauge-pro-1.0.137-b3.bin",
             "bytes": 8273066,
-            "sha256": "2f998e40616f43a70052707c4f5de3a3e9db82458f7ca714b06cce2a1b4ec32f",
+            "sha256": "541acd866f234a6bbf78feba3217759fc51dbafc2b60a0b7e5c50545c85fe464",
             "minApp": "1.18",
             "hw": 3,
             "product": "pro",
-            "notes": "Fixes screens whose black came up red, green or blue at some starts. If the Pro is still on the old version after the update, run it once more.",
-            "published": "2026-12-27"
+            "notes": "Coolant now reads 10 \u00b0C lower, to match the vehicle's own dash. Coolant warnings come on 10 \u00b0C later than before, so check your limits.",
+            "published": "2027-01-02"
           }
         }
       }
